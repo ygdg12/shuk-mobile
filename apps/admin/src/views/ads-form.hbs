@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta name="csrf-token" content="{{csrfToken}}" />
+  {{> head}}
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+  {{> nav}}
+  <main class="max-w-3xl mx-auto px-4 sm:px-6 py-8">
+    <h1 class="text-2xl font-semibold text-slate-900">{{#if ad}}Edit ad{{else}}New ad{{/if}}</h1>
+
+    <form id="ad-form" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-5 mt-6">
+      <div>
+        <label class="block text-sm font-medium text-slate-700 mb-1.5" for="title">Title *</label>
+        <input id="title" name="title" type="text" required maxlength="140" value="{{ad.title}}"
+          class="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" />
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-slate-700 mb-1.5" for="subtitle">Subtitle</label>
+        <textarea id="subtitle" name="subtitle" rows="2"
+          class="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">{{ad.subtitle}}</textarea>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-slate-700 mb-1.5" for="linkUrl">Link URL (opened when tapped)</label>
+        <input id="linkUrl" name="linkUrl" type="url" placeholder="https://example.com" value="{{ad.linkUrl}}"
+          class="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" />
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1.5" for="durationSeconds">Slide duration (seconds)</label>
+          <input id="durationSeconds" name="durationSeconds" type="number" min="2" max="30" value="{{ad.durationSeconds}}"
+            class="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1.5" for="sortOrder">Display order</label>
+          <input id="sortOrder" name="sortOrder" type="number" value="{{ad.sortOrder}}"
+            class="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" />
+        </div>
+      </div>
+      {{#if ad.imageUrl}}
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+        <img src="{{ad.imageUrl}}" alt="Current image" class="h-24 w-40 object-cover rounded-lg" />
+        <label class="flex items-center gap-2 mt-3 text-sm text-slate-700">
+          <input id="removeImage" name="removeImage" type="checkbox" value="1" class="rounded text-indigo-600" />
+          Remove current image
+        </label>
+      </div>
+      {{/if}}
+      <div>
+        <label class="block text-sm font-medium text-slate-700 mb-1.5" for="image">{{#if ad.imageUrl}}Replace image{{else}}Image (optional){{/if}}</label>
+        <input id="image" name="image" type="file" accept="image/*"
+          class="w-full text-sm text-slate-500 file:mr-3 file:px-3.5 file:py-2 file:rounded-lg file:border-0 file:bg-slate-100 file:text-slate-700 file:text-sm file:font-medium hover:file:bg-slate-200" />
+      </div>
+      <label class="flex items-center gap-2 text-sm text-slate-700">
+        <input id="active" name="active" type="checkbox" {{#if ad.active}}checked{{/if}} class="rounded text-indigo-600" />
+        Active (shown on the home screen)
+      </label>
+      <p id="error" class="text-sm text-red-600 hidden bg-red-50 border border-red-100 rounded-lg px-3 py-2"></p>
+      <button type="submit"
+        class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg font-medium text-sm transition-colors">
+        {{#if ad}}Save changes{{else}}Create ad{{/if}}
+      </button>
+    </form>
+  </main>
+  <script>
+    const csrf = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+    const form = document.getElementById('ad-form');
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const err = document.getElementById('error');
+      err.classList.add('hidden');
+
+      const data = new FormData();
+      data.set('title', document.getElementById('title').value);
+      data.set('subtitle', document.getElementById('subtitle').value);
+      data.set('linkUrl', document.getElementById('linkUrl').value);
+      data.set('durationSeconds', document.getElementById('durationSeconds').value || '4');
+      data.set('sortOrder', document.getElementById('sortOrder').value || '0');
+      data.set('active', document.getElementById('active').checked ? '1' : '0');
+      const fileInput = document.getElementById('image');
+      if (fileInput.files && fileInput.files.length) {
+        data.set('image', fileInput.files[0], fileInput.files[0].name);
+      }
+      const rm = document.getElementById('removeImage');
+      if (rm && rm.checked) data.set('removeImage', '1');
+
+      const id = '{{ad.id}}';
+      const url = (id ? '{{base}}/ads/' + id : '{{base}}/ads');
+      const res = await fetch(url, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'X-CSRF-Token': csrf },
+        body: data,
+      });
+      if (res.ok) {
+        window.location.href = '{{base}}/ads';
+        return;
+      }
+      const data2 = await res.json().catch(() => ({}));
+      err.textContent = data2.message || 'Could not save ad';
+      err.classList.remove('hidden');
+    });
+  </script>
+</body>
+</html>

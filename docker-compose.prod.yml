@@ -1,0 +1,72 @@
+networks:
+  shuk_internal:
+    driver: bridge
+
+services:
+  nginx:
+    image: nginx:alpine
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - ./docker/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      # Mount your server certificate pair here (fullchain.pem + privkey.pem).
+      - ./certs:/etc/nginx/certs:ro
+    depends_on:
+      - api
+      - admin
+    restart: unless-stopped
+    networks:
+      - shuk_internal
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: production
+    env_file: .env
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+    networks:
+      - shuk_internal
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://localhost:3000/api/v1/health']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  admin:
+    build:
+      context: .
+      dockerfile: apps/admin/Dockerfile
+      target: production
+    env_file: .env
+    environment:
+      - ADMIN_BASE_PATH=/admin
+      - REDIS_SESSION_STORE=${REDIS_SESSION_STORE:-true}
+    restart: unless-stopped
+    depends_on:
+      - redis
+    networks:
+      - shuk_internal
+
+  postgres:
+    image: postgres:16-alpine
+    env_file: .env
+    volumes:
+      - postgres_prod:/var/lib/postgresql/data
+    restart: unless-stopped
+    networks:
+      - shuk_internal
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    networks:
+      - shuk_internal
+
+volumes:
+  postgres_prod:

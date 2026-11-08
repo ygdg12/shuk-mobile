@@ -1,0 +1,242 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shuk_mobile/core/realtime_client.dart';
+import 'package:shuk_mobile/core/theme.dart';
+import 'package:shuk_mobile/features/auth/session.dart';
+import 'package:shuk_mobile/features/chat/chat_controller.dart';
+import 'package:shuk_mobile/features/chat/chat_repository.dart';
+import 'package:shuk_mobile/features/chat/chat_thread.dart';
+
+/// Memory-backed stand-in for the REST half of chat.
+///
+/// History is held oldest-first, which is what both the newest page and the
+/// `before` page are then sliced out of — the same contract the API honours.
+class _FakeChatRepository extends ChatRepository {
+  _FakeChatRepository() : super(Dio());
+
+  List<Map<String, dynamic>> rows = const [];
+  int pageLoads = 0;
+  String? oldestRequestedBefore;
+
+  @override
+  Future<List<Map<String, dynamic>>> conversationMessages(
+    String conversationId, {
+    int take = 100,
+    String? before,
+  }) async {
+    await Future<void>.delayed(const Duration(milliseconds: 1));
+    pageLoads++;
+    if (before == null) return rows.length <= take ? rows : rows.sublist(rows.length - take);
+
+    oldestRequestedBefore = before;
+    final cutoff = DateTime.parse(before);
+    final older = [
+      for (final r in rows)
+        if (DateTime.parse(r['createdAt'] as String).isBefore(cutoff)) r,
+    ];
+    return older.length <= take ? older : older.sublist(older.length - take);
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> roomMessages(
+    String roomId, {
+    int take = 200,
+    String? before,
+  }) =>
+      conversationMessages(roomId, take: take, before: before);
+}
+
+/// Sockets that never leave the test: the streams are ours to push into, and
+/// every ack is a success without touching a real connection.
+class _FakeRealtime extends RealtimeClient {
+  final StreamController<Map<String, dynamic>> typingCtl =
+      StreamController<Map<String, dynamic>>.broadcast();
+
+  @override
+  bool get isLive => true;
+
+  @override
+  Stream<Map<String, dynamic>> get typingEvents => typingCtl.stream;
+
+  @override
+  Future<Map<String, dynamic>> joinConversation(String id) async =>
+      {'ok': true};
+
+  @override
+  Future<void> leaveConversation(String id) async {}
+
+  @override
+  Future<Map<String, dynamic>> markConversationRead(String id) async =>
+      {'ok': true};
+}
+
+Map<String, dynamic> _row(int index) => {
+      'id': 'm$index',
+      'senderId': 'u1',
+      'body': 'Message $index',
+      'createdAt':
+          DateTime(2026, 1, 1).add(Duration(minutes: index)).toIso8601String(),
+    };
+
+Widget _app({
+  required ChatTarget target,
+  required _FakeChatRepository repo,
+  required _FakeRealtime realtime,
+  Map<String, String> names = const {},
+  int rows = 4,
+}) {
+  repo.rows = [for (var i = 0; i < rows; i++) _row(i)];
+  return ProviderScope(
+    overrides: [
+      chatRepositoryProvider.overrideWithValue(repo),
+      realtimeProvider.overrideWithValue(realtime),
+      currentUserIdProvider.overrideWith((ref) async => 'u1'),
+    ],
+    child: MaterialApp(
+      theme: buildTheme(),
+      home: Scaffold(body: ChatThreadView(target: target, names: names)),
+    ),
+  );
+}
+
+void main() {
+  const target = ChatTarget.dm('c1');
+
+  setUp(() {
+    // Both the clipboard and the token store sit behind platform channels that
+    // a test host does not implement.
+    final messenger = TestDefaultBinaryMessengerBinding.instance
+        .defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (_) async {
+      return null;
+    });
+    messenger.setMockMethodCallHandler(
+      const MethodChannel('plugins.it_nomads.com/flutter_secure_storage'),
+      (_) async => null,
+    );
+  });
+
+  tearDown(() {
+    final messenger = TestDefaultBinaryMessengerBinding.instance
+        .defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, null);
+    messenger.setMockMethodCallHandler(
+      const MethodChannel('plugins.it_nomads.com/flutter_secure_storage'),
+      null,
+    );
+  });
+
+  testWidgets('a typing notice from the peer shows, then times out', (
+    tester,
+  ) async {
+    final repo = _FakeChatRepository();
+    final realtime = _FakeRealtime();
+
+    await tester.pumpWidget(
+      _app(
+        target: target,
+        repo: repo,
+        realtime: realtime,
+        names: const {'u2': 'Alice'},
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 20));
+
+    expect(find.text('Message 3'), findsOneWidget);
+    expect(find.textContaining('is typing'), findsNothing);
+
+    realtime.typingCtl.add({
+      'conversationId': 'c1',
+      'userId': 'u2',
+      'isTyping': true,
+    });
+    await tester.pump();
+    expect(find.text('Alice is typing…'), findsOneWidget);
+
+    // The notice is self-expiring: no "stopped typing" event is ever sent.
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.text('Alice is typing…'), findsNothing);
+
+    realtime.typingCtl.close();
+  });
+
+  testWidgets('scrolling past the oldest message pages in more history', (
+    tester,
+  ) async {
+    final repo = _FakeChatRepository();
+    final realtime = _FakeRealtime();
+
+    await tester.pumpWidget(
+      _app(target: target, repo: repo, realtime: realtime, rows: 250),
+    );
+    await tester.pump(const Duration(milliseconds: 20));
+
+    // The newest page only: 150..249, and only what fits on screen is built.
+    expect(find.text('Message 249'), findsOneWidget);
+    expect(find.text('Message 148'), findsNothing);
+    expect(repo.pageLoads, 1);
+
+    // Walk towards the older end until the next page arrives.
+    for (var i = 0; i < 60 && repo.pageLoads < 2; i++) {
+      await tester.drag(find.byType(ListView), const Offset(0, 400));
+      await tester.pump(const Duration(milliseconds: 40));
+    }
+
+    expect(repo.pageLoads, 2);
+    expect(
+      repo.oldestRequestedBefore,
+      DateTime(2026, 1, 1).add(const Duration(minutes: 150)).toIso8601String(),
+    );
+    // The boundary rows now sit just past the viewport after the content
+    // grows; keep walking towards the older end until they come on screen.
+    // (How far the viewport lands from the boundary depends on bubble and
+    // composer sizing, so this is a reachability check, not a fixed offset.)
+    for (var i = 0; i < 10 && find.text('Message 149').evaluate().isEmpty; i++) {
+      await tester.drag(find.byType(ListView), const Offset(0, 400));
+      await tester.pump(const Duration(milliseconds: 40));
+    }
+    // The boundary row of the first page is now on screen, with the history
+    // folded in above it — and paging did not fire a third time getting there.
+    expect(find.text('Message 149'), findsOneWidget);
+    expect(find.text('Message 148'), findsOneWidget);
+    expect(repo.pageLoads, 2);
+
+    realtime.typingCtl.close();
+  });
+
+  testWidgets('long-pressing a message copies its text', (tester) async {
+    final copied = <MethodCall>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+          copied.add(call);
+          return null;
+        });
+
+    final repo = _FakeChatRepository();
+    final realtime = _FakeRealtime();
+
+    await tester.pumpWidget(
+      _app(target: target, repo: repo, realtime: realtime),
+    );
+    await tester.pump(const Duration(milliseconds: 20));
+
+    await tester.longPress(find.text('Message 3'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Copy text'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Message copied'), findsOneWidget);
+    final clipboard = copied.firstWhere(
+      (call) => call.method == 'Clipboard.setData',
+    );
+    expect((clipboard.arguments as Map)['text'], 'Message 3');
+
+    realtime.typingCtl.close();
+  });
+}

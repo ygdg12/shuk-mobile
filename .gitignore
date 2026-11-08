@@ -1,0 +1,18 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.env
+.env.local
+*.log
+coverage/
+.DS_Store
+.idea/
+.vscode/
+apps/mobile/build/
+apps/mobile/.dart_tool/
+apps/mobile/.flutter-plugins-dependencies
+*.iml
+
+# Firebase server credentials (never commit)
+firebase-service-account.json
+**/firebase-service-account.json

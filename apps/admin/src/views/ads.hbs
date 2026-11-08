@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta name="csrf-token" content="{{csrfToken}}" />
+  {{> head}}
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+  {{> nav}}
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+    <div class="flex items-center justify-between gap-4 mb-1">
+      <h1 class="text-2xl font-semibold text-slate-900">Promotional ads</h1>
+      <a href="{{base}}/ads/new" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg font-medium text-sm transition-colors">New ad</a>
+    </div>
+    <p class="text-slate-500 text-sm">These slides appear in the mobile home carousel. Ads without an image fall back to a branded gradient card.</p>
+
+    <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden mt-6">
+      <table class="w-full text-sm">
+        <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+          <tr class="text-left">
+            <th class="px-5 py-3 font-medium">Image</th>
+            <th class="px-5 py-3 font-medium">Title</th>
+            <th class="px-5 py-3 font-medium hidden md:table-cell">Subtitle</th>
+            <th class="px-5 py-3 font-medium">Duration</th>
+            <th class="px-5 py-3 font-medium">Order</th>
+            <th class="px-5 py-3 font-medium">Active</th>
+            <th class="px-5 py-3 font-medium text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          {{#each ads}}
+          <tr class="hover:bg-slate-50">
+            <td class="px-5 py-3">
+              {{#if imageUrl}}
+              <img src="{{imageUrl}}" alt="" class="h-10 w-16 object-cover rounded" />
+              {{else}}
+              <span class="text-slate-300">—</span>
+              {{/if}}
+            </td>
+            <td class="px-5 py-3 font-medium text-slate-900">{{title}}</td>
+            <td class="px-5 py-3 text-slate-600 hidden md:table-cell">{{subtitle}}</td>
+            <td class="px-5 py-3 text-slate-600">{{durationSeconds}}s</td>
+            <td class="px-5 py-3 text-slate-600">{{sortOrder}}</td>
+            <td class="px-5 py-3">
+              {{#if active}}
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-700">yes</span>
+              {{else}}
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-500">no</span>
+              {{/if}}
+            </td>
+            <td class="px-5 py-3 text-right whitespace-nowrap">
+              <a href="{{base}}/ads/{{id}}/edit" class="text-indigo-600 hover:text-indigo-700 mr-4">Edit</a>
+              <button type="button" class="ad-delete text-red-600 hover:text-red-700" data-id="{{id}}">Delete</button>
+            </td>
+          </tr>
+          {{/each}}
+        </tbody>
+      </table>
+    </div>
+  </main>
+  <script>
+    const csrf = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+    document.querySelectorAll('.ad-delete').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (!confirm('Delete this ad?')) return;
+        const id = btn.getAttribute('data-id');
+        const res = await fetch('{{base}}/ads/' + id + '/delete', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'X-CSRF-Token': csrf },
+        });
+        if (res.ok) location.reload();
+        else alert('Action failed');
+      });
+    });
+  </script>
+</body>
+</html>

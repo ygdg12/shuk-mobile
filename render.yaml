@@ -1,0 +1,73 @@
+services:
+  - type: web
+    name: shuk-api
+    runtime: node
+    plan: free
+    region: oregon
+    autoDeploy: true
+    buildCommand: corepack enable && NODE_OPTIONS=--max-old-space-size=460 pnpm install --frozen-lockfile --prod=false --filter @shuk/api... && NODE_OPTIONS=--max-old-space-size=460 pnpm --filter @shuk/shared build && NODE_OPTIONS=--max-old-space-size=460 pnpm --filter @shuk/api build
+    startCommand: node --max-old-space-size=384 apps/api/dist/main.js
+    healthCheckPath: /api/v1/health
+    buildFilter:
+      paths:
+        - apps/api/**
+        - libs/shared/**
+        - package.json
+        - pnpm-lock.yaml
+        - pnpm-workspace.yaml
+        - .npmrc
+    envVars:
+      - key: NODE_VERSION
+        value: 20.18.1
+      - key: NODE_ENV
+        value: production
+      - key: COREPACK_ENABLE_DOWNLOAD_PROMPT
+        value: "0"
+      - key: PORT
+        value: "10000"
+      - key: RUN_MIGRATIONS_ON_START
+        value: "true"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: shuk-db
+          property: connectionString
+      - key: DATABASE_SSL
+        value: "true"
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_ACCESS_TTL
+        value: "15m"
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_TTL
+        value: "30d"
+      - key: ROOM_ENCRYPTION_KEY
+        generateValue: true
+      - key: ROOM_INVITE_SIGNING_SECRET
+        generateValue: true
+      - key: ADMIN_JWT_SECRET
+        generateValue: true
+      - key: ADMIN_SESSION_SECRET
+        generateValue: true
+      - key: CORS_ORIGINS
+        value: "*"
+      - key: SWAGGER_ENABLED
+        value: "false"
+      - key: REDIS_ENABLED
+        value: "false"
+      - key: EMAIL_VERIFICATION_MODE
+        value: "otp"
+      - key: PAYMENT_PROVIDER
+        value: "mock"
+      - key: RANKING_TIME_DECAY_ENABLED
+        value: "false"
+
+databases:
+  # Render's free Postgres is deleted after 30 days. Point DATABASE_URL at a
+  # persistent database (Neon, Supabase, or a paid Render Postgres) for data
+  # that must outlive that window.
+  - name: shuk-db
+    plan: free
+    region: oregon
+    databaseName: shuk
+    user: shuk

@@ -1,0 +1,301 @@
+# Dev stack: infra + API + admin in Docker.
+
+# Host ports come from .env (API_HOST_PORT, ADMIN_HOST_PORT). Services use internal Docker network names/ports.
+
+
+
+services:
+
+  postgres:
+
+    image: postgres:16-alpine
+
+    environment:
+
+      POSTGRES_USER: ${POSTGRES_USER:-shuk}
+
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-shuk_dev_password}
+
+      POSTGRES_DB: ${POSTGRES_DB:-shuk}
+
+    ports:
+
+      - '${POSTGRES_HOST_PORT:-15432}:5432'
+
+    volumes:
+
+      - postgres_data:/var/lib/postgresql/data
+
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+
+    healthcheck:
+
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-shuk}']
+
+      interval: 5s
+
+      timeout: 5s
+
+      retries: 5
+
+
+
+  redis:
+
+    image: redis:7-alpine
+
+    # Host port optional (API/admin use redis:6379 on the Docker network). Change if 6380 is taken.
+
+    ports:
+
+      - '${REDIS_HOST_PORT:-6381}:6379'
+
+    healthcheck:
+
+      test: ['CMD', 'redis-cli', 'ping']
+
+      interval: 5s
+
+      timeout: 3s
+
+      retries: 5
+
+
+
+  minio:
+
+    image: minio/minio:latest
+
+    command: server /data --console-address ":9001"
+
+    environment:
+
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:-minioadmin}
+
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:-minioadmin}
+
+    ports:
+
+      - '${MINIO_API_PORT:-9010}:9000'
+
+      - '${MINIO_CONSOLE_PORT:-9011}:9001'
+
+    volumes:
+
+      - minio_data:/data
+
+    healthcheck:
+
+      test: ['CMD', 'curl', '-f', 'http://localhost:9000/minio/health/live']
+
+      interval: 10s
+
+      timeout: 5s
+
+      retries: 3
+
+
+
+  mailhog:
+
+    image: mailhog/mailhog:latest
+
+    ports:
+
+      - '1025:1025'
+
+      - '8025:8025'
+
+
+
+  api:
+
+    build:
+
+      context: .
+
+      dockerfile: apps/api/Dockerfile
+
+      target: development
+
+    env_file: .env
+
+    environment:
+
+      NODE_ENV: development
+
+      POSTGRES_HOST: postgres
+
+      POSTGRES_PORT: 5432
+
+      REDIS_HOST: redis
+
+      REDIS_PORT: 6379
+
+      API_PORT: 3000
+
+      API_URL: http://localhost:${API_HOST_PORT:-3021}
+
+      S3_ENDPOINT: http://minio:9000
+
+      S3_PUBLIC_ENDPOINT: http://localhost:${MINIO_API_PORT:-9010}
+
+      S3_PUBLIC_URL: http://localhost:${MINIO_API_PORT:-9010}/${S3_BUCKET:-shuk-media}
+
+      SMTP_HOST: ${SMTP_HOST:-mailhog}
+
+      SMTP_PORT: ${SMTP_PORT:-1025}
+
+      CORS_ORIGINS: http://localhost:${API_HOST_PORT:-3021},http://localhost:${ADMIN_HOST_PORT:-3011}
+
+      RUN_MIGRATIONS_ON_START: ${RUN_MIGRATIONS_ON_START:-false}
+
+    ports:
+
+      - '${API_HOST_PORT:-3021}:3000'
+
+    command:
+      [
+        'sh',
+        '-c',
+        'cd /app/apps/api && rm -f tsconfig.tsbuildinfo && /app/node_modules/.bin/nest start --watch',
+      ]
+    volumes:
+
+      - ./apps/api/src:/app/apps/api/src
+
+      - ./firebase-service-account.json:/app/apps/api/firebase-service-account.json:ro
+
+      - ./apps/api/package.json:/app/apps/api/package.json
+
+      - ./libs/shared/src:/app/libs/shared/src
+
+    depends_on:
+
+      postgres:
+
+        condition: service_healthy
+
+      redis:
+
+        condition: service_healthy
+
+      minio:
+
+        condition: service_started
+
+    healthcheck:
+
+      test:
+
+        [
+
+          'CMD',
+
+          'node',
+
+          '-e',
+
+          "fetch('http://127.0.0.1:3000/api/v1/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+
+        ]
+
+      interval: 15s
+
+      timeout: 5s
+
+      retries: 8
+
+      start_period: 90s
+
+
+
+  admin:
+
+    build:
+
+      context: .
+
+      dockerfile: apps/admin/Dockerfile
+
+      target: development
+
+    env_file: .env
+
+    environment:
+
+      NODE_ENV: development
+
+      POSTGRES_HOST: postgres
+
+      POSTGRES_PORT: 5432
+
+      ADMIN_PORT: 3001
+
+      ADMIN_URL: http://localhost:${ADMIN_HOST_PORT:-3011}
+
+      S3_ENDPOINT: http://minio:9000
+
+      S3_PUBLIC_ENDPOINT: http://localhost:${MINIO_API_PORT:-9010}
+
+      S3_PUBLIC_URL: http://localhost:${MINIO_API_PORT:-9010}/${S3_BUCKET:-shuk-media}
+
+    ports:
+
+      - '${ADMIN_HOST_PORT:-3011}:3001'
+
+    command:
+      [
+        'sh',
+        '-c',
+        'cd /app/apps/admin && rm -f tsconfig.tsbuildinfo && /app/node_modules/.bin/nest start --watch',
+      ]
+    volumes:
+
+      - ./apps/admin/src:/app/apps/admin/src
+
+      - ./apps/admin/package.json:/app/apps/admin/package.json
+
+      - ./libs/shared/src:/app/libs/shared/src
+
+    depends_on:
+
+      postgres:
+
+        condition: service_healthy
+
+      minio:
+
+        condition: service_started
+
+      api:
+
+        condition: service_started
+
+    healthcheck:
+
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3001/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+
+      interval: 15s
+
+      timeout: 5s
+
+      retries: 8
+
+      start_period: 60s
+
+
+
+volumes:
+
+  postgres_data:
+
+  minio_data:
+
+

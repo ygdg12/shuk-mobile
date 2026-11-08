@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "868531529154",
+    "project_id": "shuk-b5429",
+    "storage_bucket": "shuk-b5429.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:868531529154:android:18cbdd9c2143214818a25b",
+        "android_client_info": {
+          "package_name": "com.shuk.shuk_mobile"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBnv2KuwGka798fasRSR9LPFwDGkQOS7_M"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

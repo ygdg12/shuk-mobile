@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta name="csrf-token" content="{{csrfToken}}" />
+  {{> head}}
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+  {{> nav}}
+  <main class="max-w-3xl mx-auto px-4 sm:px-6 py-8">
+    <h1 class="text-2xl font-semibold text-slate-900">Account</h1>
+    <p class="text-slate-500 text-sm mt-1 mb-8">Signed in as <span class="text-slate-800 font-medium">{{email}}</span> · {{role}}</p>
+
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+      <h2 class="text-lg font-semibold text-slate-900 mb-4">Two-factor authentication</h2>
+
+      <div id="totp-enabled" class="{{#if account.totpEnabled}}hidden{{/if}}">
+        <p class="text-slate-500 text-sm mb-4">Add a TOTP app (e.g. Google Authenticator) to protect this account.</p>
+        <button type="button" id="totp-setup" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg font-medium text-sm transition-colors">Set up 2FA</button>
+      </div>
+
+      <div id="totp-pending" class="{{#if account.totpPendingSecret}}block{{else}}hidden{{/if}} space-y-4">
+        <p class="text-slate-700 text-sm">Scan this secret in your authenticator app, then confirm with a code.</p>
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 break-all">
+          <p class="text-slate-500 text-xs mb-1">Secret (add manually)</p>
+          <code class="text-emerald-700 font-mono">{{account.totpPendingSecret}}</code>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1.5" for="totp-token">Current 6-digit code</label>
+          <input id="totp-token" type="text" inputmode="numeric" autocomplete="one-time-code"
+            class="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" />
+        </div>
+        <button type="button" id="totp-enable" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg font-medium text-sm transition-colors">Verify and enable</button>
+        <p id="totp-error" class="text-sm text-red-600 hidden bg-red-50 border border-red-100 rounded-lg px-3 py-2"></p>
+      </div>
+
+      <div id="totp-on" class="{{#if account.totpEnabled}}block{{else}}hidden{{/if}} space-y-4">
+        <p class="text-sm font-medium text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-lg px-3 py-2">Two-factor authentication is enabled.</p>
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1.5" for="totp-password">Password to confirm</label>
+          <input id="totp-password" type="password" autocomplete="current-password"
+            class="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" />
+        </div>
+        <button type="button" id="totp-disable" class="px-4 py-2 bg-red-600 hover:bg-red-500 text-white rounded-lg font-medium text-sm transition-colors">Disable 2FA</button>
+        <p id="totp-disable-error" class="text-sm text-red-600 hidden bg-red-50 border border-red-100 rounded-lg px-3 py-2"></p>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const csrf = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+
+    function post(body) {
+      return fetch('{{base}}/auth/2fa', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+        body: JSON.stringify(body),
+      });
+    }
+
+    const setup = document.getElementById('totp-setup');
+    if (setup) {
+      setup.addEventListener('click', async () => {
+        const res = await fetch('{{base}}/auth/2fa/setup', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'X-CSRF-Token': csrf },
+        });
+        if (res.ok) location.reload();
+      });
+    }
+
+    const enable = document.getElementById('totp-enable');
+    if (enable) {
+      enable.addEventListener('click', async () => {
+        const err = document.getElementById('totp-error');
+        err.classList.add('hidden');
+        const res = await post('/enable', { token: document.getElementById('totp-token').value.trim() });
+        if (res.ok) location.reload();
+        else {
+          const data = await res.json().catch(() => ({}));
+          err.textContent = data.message || 'Could not enable 2FA';
+          err.classList.remove('hidden');
+        }
+      });
+    }
+
+    const disable = document.getElementById('totp-disable');
+    if (disable) {
+      disable.addEventListener('click', async () => {
+        const err = document.getElementById('totp-disable-error');
+        err.classList.add('hidden');
+        if (!confirm('Disable two-factor authentication?')) return;
+        const res = await post('/disable', { password: document.getElementById('totp-password').value });
+        if (res.ok) location.reload();
+        else {
+          const data = await res.json().catch(() => ({}));
+          err.textContent = data.message || 'Could not disable 2FA';
+          err.classList.remove('hidden');
+        }
+      });
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta name="csrf-token" content="{{csrfToken}}" />
+  {{> head}}
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+  {{> nav}}
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+    <h1 class="text-2xl font-semibold text-slate-900">Open reports</h1>
+    <p class="text-slate-500 text-sm mt-1">{{#if reports}}{{reports.length}} awaiting review{{else}}Nothing to review{{/if}}</p>
+
+    <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden mt-6">
+      <table class="w-full text-sm">
+        <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+          <tr class="text-left">
+            <th class="px-5 py-3 font-medium">Target</th>
+            <th class="px-5 py-3 font-medium">Reason</th>
+            <th class="px-5 py-3 font-medium">Reporter</th>
+            <th class="px-5 py-3 font-medium">Status</th>
+            <th class="px-5 py-3 font-medium">Created</th>
+            <th class="px-5 py-3 font-medium text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          {{#each reports}}
+          <tr class="hover:bg-slate-50">
+            <td class="px-5 py-3">
+              <span class="inline-flex items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600">{{targetType}}</span>
+                <span class="text-slate-500 font-mono text-xs">{{targetId}}</span>
+              </span>
+            </td>
+            <td class="px-5 py-3 text-slate-700">{{reason}}</td>
+            <td class="px-5 py-3 text-slate-500">{{reporterId}}</td>
+            <td class="px-5 py-3">
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-700">{{status}}</span>
+            </td>
+            <td class="px-5 py-3 text-slate-500">{{createdAt}}</td>
+            <td class="px-5 py-3 text-right whitespace-nowrap">
+              <button type="button" class="report-action text-emerald-600 hover:text-emerald-700 mr-4" data-id="{{id}}" data-action="resolve">Resolve</button>
+              <button type="button" class="report-action text-amber-600 hover:text-amber-700" data-id="{{id}}" data-action="escalate">Escalate</button>
+            </td>
+          </tr>
+          {{/each}}
+        </tbody>
+      </table>
+    </div>
+  </main>
+  <script>
+    const csrf = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+    document.querySelectorAll('.report-action').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const action = btn.getAttribute('data-action');
+        if (!confirm(action === 'resolve' ? 'Mark as resolved for this report?' : 'Escalate this report for follow-up?')) return;
+        const id = btn.getAttribute('data-id');
+        const res = await fetch('{{base}}/actions/reports/' + id + '/' + action, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'X-CSRF-Token': csrf },
+        });
+        if (res.ok) location.reload();
+        else alert('Action failed');
+      });
+    });
+  </script>
+</body>
+</html>

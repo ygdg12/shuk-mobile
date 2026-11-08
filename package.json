@@ -1,0 +1,27 @@
+{
+  "name": "shuk",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Community discussion platform monorepo",
+  "scripts": {
+    "build": "pnpm -r run build",
+    "lint": "pnpm -r run lint",
+    "test": "pnpm -r run test",
+    "api:dev": "pnpm --filter @shuk/api start:dev",
+    "admin:dev": "pnpm --filter @shuk/admin start:dev",
+    "migrate": "pnpm --filter @shuk/api migration:run",
+    "seed": "pnpm --filter @shuk/api seed",
+    "docker:up": "docker compose up -d --build",
+    "docker:down": "docker compose down",
+    "docker:migrate": "docker compose run --rm --entrypoint \"\" api pnpm --filter @shuk/api migration:run",
+    "docker:seed": "docker compose run --rm --entrypoint \"\" api pnpm --filter @shuk/api seed",
+    "docker:logs": "docker compose logs -f api admin"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "packageManager": "pnpm@9.15.0",
+  "devDependencies": {
+    "typescript": "^5.7.2"
+  }
+}
