@@ -81,19 +81,36 @@ export class AuthService {
   async signup(dto: SignupDto): Promise<{ status: string; email: string }> {
     const email = dto.email.toLowerCase();
     const existing = await this.users.findOne({ where: { email } });
-    if (existing) {
+
+    // A pending account means an earlier signup never finished (often because
+    // its code never arrived). Retrying signup must deliver a fresh OTP instead
+    // of a 409, otherwise the member is locked out of verification.
+    if (existing && existing.status !== UserStatus.PENDING_VERIFICATION) {
       throw new ConflictException('Email already registered');
     }
 
-    const user = this.users.create({
-      email,
-      passwordHash: await hashPassword(dto.password),
-      status: UserStatus.PENDING_VERIFICATION,
-    });
+    const isRetry = !!existing;
+    const user =
+      existing ??
+      this.users.create({
+        email,
+        passwordHash: await hashPassword(dto.password),
+        status: UserStatus.PENDING_VERIFICATION,
+      });
+    if (isRetry) {
+      user.passwordHash = await hashPassword(dto.password);
+    }
     await this.users.save(user);
 
+    await this.emailVerifications
+      .createQueryBuilder()
+      .update()
+      .set({ consumedAt: new Date() })
+      .where('user_id = :userId AND consumed_at IS NULL', { userId: user.id })
+      .execute();
+
     const otp = generateOtp();
-    await this.emailVerifications.save(
+    const verification = await this.emailVerifications.save(
       this.emailVerifications.create({
         userId: user.id,
         otpHash: sha256(otp),
@@ -101,14 +118,14 @@ export class AuthService {
       }),
     );
 
-    // Signup must not fail because an SMTP relay is down: the profile is saved
-    // and the resend endpoint retries delivery on demand.
     try {
-      await this.mail.sendVerificationOtp(email, otp);
+      await this.deliverVerificationOtp(email, otp);
     } catch (err) {
-      this.logger.warn(
-        `Verification mail to ${email} failed: ${err instanceof Error ? err.message : String(err)}`,
-      );
+      // Never leave a half-finished account with a code the member cannot
+      // receive: drop the new code so a later signup/resend is a clean retry.
+      await this.emailVerifications.delete({ id: verification.id });
+      if (!isRetry) await this.users.remove(user);
+      throw err;
     }
 
     return { status: UserStatus.PENDING_VERIFICATION, email };
@@ -132,13 +149,16 @@ export class AuthService {
       throw new BadRequestException('Verification expired');
     }
 
-    const mode = process.env.EMAIL_VERIFICATION_MODE ?? 'otp';
-    const matches =
-      mode === 'otp'
-        ? !!(dto.otp && sha256(dto.otp) === verification.otpHash)
-        : !!(dto.token && sha256(dto.token) === verification.tokenHash);
+    // The code is always the primary credential. Older docs called it `code`,
+    // and link-style setups may still send `token`, but only a hash that was
+    // actually stored can ever match.
+    const code = dto.otp ?? dto.code;
+    const matches = code
+      ? sha256(code) === verification.otpHash
+      : !!(dto.token && verification.tokenHash &&
+          sha256(dto.token) === verification.tokenHash);
     if (!matches) {
-      verification.attempts += 1;
+      verification.attempts = (verification.attempts ?? 0) + 1;
       if (verification.attempts >= MAX_OTP_ATTEMPTS) {
         // The code has been guessable for too long: burn it so the user is
         // forced to fetch a fresh one instead of brute-forcing this one.
@@ -197,14 +217,29 @@ export class AuthService {
         expiresAt: new Date(Date.now() + OTP_TTL_MS),
       }),
     );
+    await this.deliverVerificationOtp(user.email, otp);
+    return { message };
+  }
+
+  /**
+   * Mail delivery is part of registration, not a best-effort side effect.
+   * Failures reach the client as a 503 with an actionable message while the
+   * provider error stays in the server log.
+   */
+  private async deliverVerificationOtp(
+    email: string,
+    otp: string,
+  ): Promise<void> {
     try {
-      await this.mail.sendVerificationOtp(user.email, otp);
+      await this.mail.sendVerificationOtp(email, otp);
     } catch (err) {
-      this.logger.warn(
-        `Verification mail to ${user.email} failed: ${err instanceof Error ? err.message : String(err)}`,
+      this.logger.error(
+        `Verification email to ${email} failed: ${err instanceof Error ? err.message : String(err)}`,
+      );
+      throw new ServiceUnavailableException(
+        'We could not send your verification email. Check your email settings and try again.',
       );
     }
-    return { message };
   }
 
   async setUsername(userId: string, dto: SetUsernameDto): Promise<TokenPair> {

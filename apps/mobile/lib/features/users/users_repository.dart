@@ -33,9 +33,9 @@ class UsersRepository {
     final res = await _dio.patch(
       '/users/me',
       data: {
-        if (bio != null) 'bio': bio,
-        if (avatarUrl != null) 'avatarUrl': avatarUrl,
-        if (bannerUrl != null) 'bannerUrl': bannerUrl,
+        'bio': ?bio,
+        'avatarUrl': ?avatarUrl,
+        'bannerUrl': ?bannerUrl,
       },
     );
     return res.data as Map<String, dynamic>;

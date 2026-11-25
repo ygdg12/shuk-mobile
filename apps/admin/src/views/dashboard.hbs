@@ -3,42 +3,42 @@
 <head>
   {{> head}}
 </head>
-<body class="bg-slate-50 text-slate-900 min-h-screen">
+<body class="bg-base-200 text-base-content min-h-screen">
   {{> nav}}
   <main class="max-w-6xl mx-auto px-4 sm:px-6 py-8">
     <div class="mb-2">
-      <h1 class="text-2xl font-semibold text-slate-900">Dashboard</h1>
-      <p class="text-slate-500 text-sm mt-1">Signed in as <span class="text-slate-700 font-medium">{{email}}</span> · {{role}}</p>
+      <h1 class="text-2xl font-semibold text-base-content">Dashboard</h1>
+      <p class="text-base-content/60 text-sm mt-1">Signed in as <span class="text-base-content/80 font-medium">{{email}}</span> · {{role}}</p>
     </div>
 
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-6">
-      <div class="bg-white rounded-2xl border border-slate-200 p-6">
-        <p class="text-3xl font-bold text-slate-900">{{stats.users}}</p>
-        <p class="text-sm text-slate-500 mt-1">Registered users</p>
+      <div class="bg-base-100 rounded-2xl border border-base-300 p-6">
+        <p class="text-3xl font-bold text-base-content">{{stats.users}}</p>
+        <p class="text-sm text-base-content/60 mt-1">Registered users</p>
       </div>
-      <div class="bg-white rounded-2xl border border-slate-200 p-6">
-        <p class="text-3xl font-bold text-slate-900">{{stats.openReports}}</p>
-        <p class="text-sm text-slate-500 mt-1">Open reports</p>
+      <div class="bg-base-100 rounded-2xl border border-base-300 p-6">
+        <p class="text-3xl font-bold text-base-content">{{stats.openReports}}</p>
+        <p class="text-sm text-base-content/60 mt-1">Open reports</p>
       </div>
     </div>
 
-    <h2 class="text-sm font-semibold text-slate-700 uppercase tracking-wide mt-10 mb-3">Quick actions</h2>
+    <h2 class="text-sm font-semibold text-base-content/80 uppercase tracking-wide mt-10 mb-3">Quick actions</h2>
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-      <a href="{{base}}/users" class="group bg-white rounded-2xl border border-slate-200 p-5 hover:border-indigo-300 hover:shadow-sm transition">
-        <p class="font-medium text-slate-900 group-hover:text-indigo-600">Review users</p>
-        <p class="text-sm text-slate-500 mt-1">Suspend, unsuspend or ban accounts</p>
+      <a href="{{base}}/users" class="group bg-base-100 rounded-2xl border border-base-300 p-5 hover:border-primary hover:shadow-sm transition">
+        <p class="font-medium text-base-content group-hover:text-primary">Review users</p>
+        <p class="text-sm text-base-content/60 mt-1">Suspend, unsuspend or ban accounts</p>
       </a>
-      <a href="{{base}}/reports" class="group bg-white rounded-2xl border border-slate-200 p-5 hover:border-indigo-300 hover:shadow-sm transition">
-        <p class="font-medium text-slate-900 group-hover:text-indigo-600">Open reports</p>
-        <p class="text-sm text-slate-500 mt-1">Community moderation queue</p>
+      <a href="{{base}}/reports" class="group bg-base-100 rounded-2xl border border-base-300 p-5 hover:border-primary hover:shadow-sm transition">
+        <p class="font-medium text-base-content group-hover:text-primary">Open reports</p>
+        <p class="text-sm text-base-content/60 mt-1">Community moderation queue</p>
       </a>
-      <a href="{{base}}/ads" class="group bg-white rounded-2xl border border-slate-200 p-5 hover:border-indigo-300 hover:shadow-sm transition">
-        <p class="font-medium text-slate-900 group-hover:text-indigo-600">Promotional ads</p>
-        <p class="text-sm text-slate-500 mt-1">Home-screen carousel slides, images and speed</p>
+      <a href="{{base}}/ads" class="group bg-base-100 rounded-2xl border border-base-300 p-5 hover:border-primary hover:shadow-sm transition">
+        <p class="font-medium text-base-content group-hover:text-primary">Promotional ads</p>
+        <p class="text-sm text-base-content/60 mt-1">Home-screen carousel slides, images and speed</p>
       </a>
-      <a href="{{base}}/audit" class="group bg-white rounded-2xl border border-slate-200 p-5 hover:border-indigo-300 hover:shadow-sm transition">
-        <p class="font-medium text-slate-900 group-hover:text-indigo-600">Audit log</p>
-        <p class="text-sm text-slate-500 mt-1">Immutable record of admin actions</p>
+      <a href="{{base}}/audit" class="group bg-base-100 rounded-2xl border border-base-300 p-5 hover:border-primary hover:shadow-sm transition">
+        <p class="font-medium text-base-content group-hover:text-primary">Audit log</p>
+        <p class="text-sm text-base-content/60 mt-1">Immutable record of admin actions</p>
       </a>
     </div>
   </main>

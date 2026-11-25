@@ -110,7 +110,7 @@ class _JoinProgress extends StatelessWidget {
             Text(
               title,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style:       TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w800,
                 color: ShukColors.ink,
@@ -120,7 +120,7 @@ class _JoinProgress extends StatelessWidget {
             Text(
               message,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style:       TextStyle(
                 fontSize: 13.5,
                 height: 1.45,
                 color: ShukColors.inkMuted,

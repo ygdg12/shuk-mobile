@@ -106,12 +106,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     });
   }
 
-  void _searchFor(String query) {
-    _q.text = query;
-    _q.selection = TextSelection.collapsed(offset: query.length);
-    _submit();
-  }
-
   @override
   Widget build(BuildContext context) {
     final communities = asMapList(asMap(_results?['communities'])?['data']);
@@ -153,15 +147,15 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   ),
                   border: OutlineInputBorder(
                     borderRadius: ShukRadius.pill,
-                    borderSide: const BorderSide(color: ShukColors.line),
+                    borderSide:       BorderSide(color: ShukColors.line),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: ShukRadius.pill,
-                    borderSide: const BorderSide(color: ShukColors.line),
+                    borderSide:       BorderSide(color: ShukColors.line),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: ShukRadius.pill,
-                    borderSide: const BorderSide(
+                    borderSide:       BorderSide(
                       color: ShukColors.brand,
                       width: 1.6,
                     ),
@@ -209,7 +203,14 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     if (_error != null) {
       return ErrorView(message: _error!, onRetry: _submit);
     }
-    if (!_hasSearched) return _landing();
+    if (!_hasSearched) {
+      return const EmptyState(
+        icon: Icons.search_rounded,
+        title: 'Search Shuk',
+        message:
+            'Type a word or phrase to find posts, communities and comments.',
+      );
+    }
     if (total == 0) {
       return _loading
           ? const SizedBox.shrink()
@@ -231,7 +232,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 child: Text.rich(
                   TextSpan(
                     children: [
-                      const TextSpan(
+                            TextSpan(
                         text: 'Results for ',
                         style: TextStyle(
                           fontSize: 13,
@@ -241,7 +242,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                       ),
                       TextSpan(
                         text: '“${_q.text.trim()}”',
-                        style: const TextStyle(
+                        style:       TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w800,
                           color: ShukColors.ink,
@@ -252,10 +253,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 9,
-                  vertical: 4,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(
                   color: ShukColors.brandSoft,
                   borderRadius: ShukRadius.pill,
@@ -265,7 +263,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 ),
                 child: Text(
                   '$total found',
-                  style: const TextStyle(
+                  style:       TextStyle(
                     fontSize: 10.5,
                     fontWeight: FontWeight.w800,
                     color: ShukColors.brand,
@@ -305,134 +303,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               child: _CommentResult(comment: c),
             ),
         ],
-      ],
-    );
-  }
-
-  Widget _landing() {
-    const suggestions = ['technology', 'design', 'music'];
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
-      children: [
-        Container(
-          padding: const EdgeInsets.fromLTRB(20, 24, 20, 22),
-          decoration: BoxDecoration(
-            borderRadius: ShukRadius.card,
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [ShukColors.charcoal, ShukColors.dark],
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: ShukColors.dark.withValues(alpha: 0.16),
-                blurRadius: 22,
-                offset: const Offset(0, 10),
-              ),
-            ],
-          ),
-          child: Column(
-            children: [
-              Container(
-                width: 56,
-                height: 56,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: ShukColors.brand.withValues(alpha: 0.18),
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: ShukColors.brand.withValues(alpha: 0.28),
-                  ),
-                ),
-                child: const Icon(
-                  Icons.travel_explore_rounded,
-                  size: 27,
-                  color: ShukColors.brand,
-                ),
-              ),
-              const SizedBox(height: 14),
-              const Text(
-                'Search Shuk',
-                style: TextStyle(
-                  fontSize: 23,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.5,
-                  color: Colors.white,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Find communities, posts and comments. Start with a name, a '
-                'topic or a phrase.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 13.5,
-                  height: 1.45,
-                  color: ShukColors.cream.withValues(alpha: 0.74),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 20),
-        const Text(
-          'TRY SEARCHING FOR',
-          style: TextStyle(
-            fontSize: 10.5,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 1.1,
-            color: ShukColors.inkFaint,
-          ),
-        ),
-        const SizedBox(height: 9),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final suggestion in suggestions)
-              ActionChip(
-                avatar: const Icon(
-                  Icons.north_west_rounded,
-                  size: 13,
-                  color: ShukColors.brand,
-                ),
-                label: Text(suggestion),
-                onPressed: () => _searchFor(suggestion),
-                side: const BorderSide(color: ShukColors.line),
-                backgroundColor: ShukColors.surface,
-              ),
-          ],
-        ),
-        const SizedBox(height: 22),
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: ShukColors.surface,
-            borderRadius: ShukRadius.card,
-            border: Border.all(color: ShukColors.line),
-          ),
-          child: const Row(
-            children: [
-              Icon(
-                Icons.tips_and_updates_outlined,
-                size: 18,
-                color: ShukColors.brand,
-              ),
-              SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'Search runs as you type. Results update automatically after '
-                  'a short pause.',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    height: 1.4,
-                    color: ShukColors.inkMuted,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
       ],
     );
   }
@@ -476,13 +346,11 @@ class _CommunityResult extends StatelessWidget {
         decoration: BoxDecoration(
           color: ShukColors.brandSoft,
           borderRadius: BorderRadius.circular(13),
-          border: Border.all(
-            color: ShukColors.brand.withValues(alpha: 0.14),
-          ),
+          border: Border.all(color: ShukColors.brand.withValues(alpha: 0.14)),
         ),
         child: Text(
           name.isEmpty ? '?' : name[0].toUpperCase(),
-          style: const TextStyle(
+          style:       TextStyle(
             color: ShukColors.brand,
             fontWeight: FontWeight.w800,
             fontSize: 17,
@@ -581,7 +449,7 @@ class _ResultCard extends StatelessWidget {
       color: ShukColors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: ShukRadius.card,
-        side: const BorderSide(color: ShukColors.line),
+        side:       BorderSide(color: ShukColors.line),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -600,7 +468,7 @@ class _ResultCard extends StatelessWidget {
                       title,
                       maxLines: titleMaxLines,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style:       TextStyle(
                         fontSize: 14.5,
                         height: 1.35,
                         fontWeight: FontWeight.w700,
@@ -613,7 +481,7 @@ class _ResultCard extends StatelessWidget {
                       subtitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style:       TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,
                         color: ShukColors.inkFaint,
@@ -623,7 +491,7 @@ class _ResultCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 6),
-              const Icon(
+                    Icon(
                 Icons.chevron_right_rounded,
                 size: 19,
                 color: ShukColors.inkFaint,

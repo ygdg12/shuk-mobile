@@ -117,8 +117,8 @@ class _OwlAnimationViewState extends State<OwlAnimationView> {
     return Image.asset(
       widget.fallbackAsset,
       fit: widget.fit,
-      errorBuilder: (context, error, stackTrace) => const Center(
-        child: Icon(Icons.auto_awesome, size: 64, color: ShukColors.orange),
+      errorBuilder: (context, error, stackTrace) =>       Center(
+        child: Icon(Icons.auto_awesome, size: 64, color: ShukColors.gold),
       ),
     );
   }

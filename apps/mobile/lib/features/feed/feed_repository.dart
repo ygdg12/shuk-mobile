@@ -18,7 +18,7 @@ class FeedRepository {
   }) async {
     final res = await _dio.get(
       '/feed',
-      queryParameters: {'kind': kind, if (cursor != null) 'cursor': cursor},
+      queryParameters: {'kind': kind, 'cursor': ?cursor},
     );
     return res.data as Map<String, dynamic>;
   }

@@ -15,12 +15,14 @@ class ShukCarouselSlide {
     this.imageUrl,
     this.duration,
     this.onTap,
+    this.ctaText,
   });
 
   final String title;
   final String subtitle;
   final IconData icon;
   final String eyebrow;
+  final String? ctaText;
 
   /// Two-stop gradient, top-left to bottom-right. Serves as the card's
   /// backdrop, and as the fallback when [imageUrl] fails to load.
@@ -47,7 +49,7 @@ class ShukCarousel extends StatefulWidget {
     super.key,
     required this.slides,
     this.interval = const Duration(seconds: 4),
-    this.height = 172,
+    this.height = 186,
   });
 
   final List<ShukCarouselSlide> slides;
@@ -161,11 +163,7 @@ class _SlideCard extends StatelessWidget {
               children: [
                 DecoratedBox(
                   decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: colors,
-                    ),
+                    color: colors.first,
                   ),
                 ),
                 if (hasImage) ...[
@@ -176,16 +174,7 @@ class _SlideCard extends StatelessWidget {
                   ),
                   const DecoratedBox(
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Color(0x33000000),
-                          Color(0x22000000),
-                          Color(0xCC000000),
-                        ],
-                        stops: [0, 0.42, 1],
-                      ),
+                      color: Color(0x66000000),
                     ),
                   ),
                 ] else ...[
@@ -215,16 +204,17 @@ class _SlideCard extends StatelessWidget {
                   ),
                 ],
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(19, 16, 16, 17),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       Row(
                         children: [
                           Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 9,
-                              vertical: 5,
+                              horizontal: 8,
+                              vertical: 4,
                             ),
                             decoration: BoxDecoration(
                               color: Colors.white.withValues(alpha: 0.18),
@@ -239,9 +229,9 @@ class _SlideCard extends StatelessWidget {
                                 Icon(
                                   slide.icon,
                                   color: Colors.white,
-                                  size: 12.5,
+                                  size: 12,
                                 ),
-                                const SizedBox(width: 5),
+                                const SizedBox(width: 4),
                                 Text(
                                   slide.eyebrow,
                                   style: const TextStyle(
@@ -257,8 +247,8 @@ class _SlideCard extends StatelessWidget {
                           const Spacer(),
                           if (slide.onTap != null)
                             Container(
-                              width: 32,
-                              height: 32,
+                              width: 28,
+                              height: 28,
                               decoration: BoxDecoration(
                                 color: Colors.white.withValues(alpha: 0.18),
                                 shape: BoxShape.circle,
@@ -269,7 +259,7 @@ class _SlideCard extends StatelessWidget {
                               child: const Icon(
                                 Icons.arrow_forward_rounded,
                                 color: Colors.white,
-                                size: 17,
+                                size: 15,
                               ),
                             ),
                         ],
@@ -281,30 +271,69 @@ class _SlideCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 21,
+                          fontSize: 18,
                           fontWeight: FontWeight.w800,
-                          letterSpacing: -0.45,
+                          letterSpacing: -0.4,
                           height: 1.15,
                           shadows: [
                             Shadow(color: Colors.black26, blurRadius: 8),
                           ],
                         ),
                       ),
-                      const SizedBox(height: 5),
+                      const SizedBox(height: 3),
                       Text(
                         slide.subtitle,
-                        maxLines: 2,
+                        maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: Colors.white.withValues(alpha: 0.86),
-                          fontSize: 13,
-                          height: 1.35,
+                          fontSize: 12,
+                          height: 1.25,
                           fontWeight: FontWeight.w500,
                           shadows: const [
                             Shadow(color: Colors.black26, blurRadius: 8),
                           ],
                         ),
                       ),
+                      if (slide.ctaText != null) ...[
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: ShukColors.gold,
+                            borderRadius: ShukRadius.pill,
+                            boxShadow: [
+                              BoxShadow(
+                                color: ShukColors.gold.withValues(alpha: 0.35),
+                                blurRadius: 8,
+                                offset: const Offset(0, 3),
+                              ),
+                            ],
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                slide.ctaText!,
+                                style:       TextStyle(
+                                  color: ShukColors.dark,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                                    Icon(
+                                Icons.arrow_forward_rounded,
+                                size: 14,
+                                color: ShukColors.dark,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),

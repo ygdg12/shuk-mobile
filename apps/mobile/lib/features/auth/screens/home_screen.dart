@@ -26,12 +26,11 @@ class HomeScreen extends ConsumerStatefulWidget {
 }
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
-  static const _kinds = {'home': 'For you', 'popular': 'Popular', 'new': 'New'};
-  static const _kindIcons = [
-    Icons.auto_awesome_rounded,
-    Icons.local_fire_department_rounded,
-    Icons.bolt_rounded,
-  ];
+  static const _kinds = {
+    'home': 'For You',
+    'popular': 'Trending',
+    'new': 'Latest',
+  };
 
   String _kind = 'home';
   List<Map<String, dynamic>> _posts = [];
@@ -105,24 +104,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
   }
 
-  Future<void> _logout() async {
-    await ref.read(sessionProvider.notifier).signOut();
-    if (mounted) context.go('/login');
-  }
-
   void _openNotifications(SessionState session) {
     if (!requireRegistered(context, session,
         action: 'see your notifications')) {
       return;
     }
     context.push('/notifications');
-  }
-
-  void _openChats(SessionState session) {
-    if (!requireRegistered(context, session, action: 'use chat')) {
-      return;
-    }
-    context.push('/chats');
   }
 
   /// The hero slides shown under the app bar. When the admin portal has
@@ -140,7 +127,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ? ad.subtitle!
               : 'Tap for details',
           icon: Icons.campaign_outlined,
-          colors: const [ShukColors.brand, ShukColors.brandDark],
+          colors:       [ShukColors.brand, ShukColors.brandDark],
           imageUrl: ad.imageUrl,
           duration: Duration(seconds: ad.durationSeconds),
           onTap: link == null || link.isEmpty
@@ -155,27 +142,30 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
     return [
       ShukCarouselSlide(
-        eyebrow: 'DISCOVER',
-        title: 'Find your people',
-        subtitle: 'Explore communities built around what you love.',
-        icon: Icons.explore_outlined,
-        colors: const [ShukColors.brand, ShukColors.brandDark],
+        eyebrow: 'Ad',
+        title: "You're not alone 💜",
+        subtitle: 'Talk. Heal. Grow with Shuk.',
+        icon: Icons.favorite_rounded,
+        colors: const [Color(0xFF91AD9B), Color(0xFF344B40)],
+        ctaText: 'Join Now',
         onTap: () => context.go('/communities'),
       ),
       ShukCarouselSlide(
-        eyebrow: 'SEARCH',
-        title: 'Everything, one search',
-        subtitle: 'Communities, posts and comments in a single place.',
-        icon: Icons.search_rounded,
-        colors: const [Color(0xFF0EA5E9), Color(0xFF0369A1)],
-        onTap: () => context.go('/search'),
+        eyebrow: 'Ad',
+        title: 'Take a break\nYou deserve it. 💜',
+        subtitle: 'Start small. Find your daily peace.',
+        icon: Icons.spa_rounded,
+        colors: const [Color(0xFF91AD9B), Color(0xFFD4C2EA)],
+        ctaText: 'Start Journaling',
+        onTap: () => context.go('/communities'),
       ),
       ShukCarouselSlide(
-        eyebrow: 'JOIN IN',
-        title: 'Add your voice',
-        subtitle: 'Comment, share and shape the conversation.',
-        icon: Icons.forum_rounded,
-        colors: const [ShukColors.positive, Color(0xFF047857)],
+        eyebrow: 'DISCOVER',
+        title: 'Find your peace',
+        subtitle: 'Explore communities built around what you love.',
+        icon: Icons.explore_outlined,
+        colors: const [Color(0xFF91AD9B), Color(0xFF91AD9B)],
+        ctaText: 'Explore',
         onTap: () => context.go('/communities'),
       ),
     ];
@@ -184,54 +174,60 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(sessionProvider);
+    // The first load can finish before a signup restores its session. Reload as
+    // soon as the account changes so a new member gets their personalised feed.
+    ref.listen(sessionProvider.select((s) => s.username), (_, _) => _load());
     return Scaffold(
       appBar: AppBar(
         title: const ShukLogo(size: 30),
         actions: [
           IconButton(
-            tooltip: 'Chats',
-            icon: const Icon(Icons.chat_bubble_outline_rounded),
-            onPressed: () => _openChats(session),
-          ),
-          IconButton(
             tooltip: 'Notifications',
             icon: const Icon(Icons.notifications_none_rounded),
             onPressed: () => _openNotifications(session),
           ),
-          if (session.isRegistered)
-            PopupMenuButton<String>(
-              tooltip: 'More',
-              icon: const Icon(Icons.more_horiz_rounded),
-              onSelected: (v) {
-                if (v == 'logout') _logout();
-              },
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'logout', child: Text('Sign out')),
-              ],
+          Padding(
+            padding: const EdgeInsets.only(right: 14, left: 4),
+            child: GestureDetector(
+              onTap: () => context.go('/profile'),
+              child: Container(
+                padding: const EdgeInsets.all(1.5),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: ShukColors.brand, width: 1.5),
+                ),
+                child: UserAvatar(
+                  username: session.isGuest ? 'guest' : session.username,
+                  imageUrl: session.avatarUrl,
+                  size: 30,
+                ),
+              ),
             ),
-          const SizedBox(width: 4),
+          ),
         ],
       ),
       body: Column(
         children: [
-          _GreetingHeader(
-            session: session,
-            onDiscover: () => context.go('/communities'),
-          ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 8),
           ShukCarousel(slides: _slides(context)),
+          _QuickPostBar(
+            onTap: () {
+              if (!requireRegistered(context, session, action: 'create a post')) {
+                return;
+              }
+              context.go('/communities');
+            },
+          ),
           if (!session.canParticipate)
             _GuestBanner(isGuest: session.isGuest),
           ShukPillTabs(
             labels: _kinds.values.toList(),
             selected: _kinds.keys.toList().indexOf(_kind),
-            icons: _kindIcons,
             onChanged: (i) {
               setState(() => _kind = _kinds.keys.elementAt(i));
               _load();
             },
           ),
-          const Divider(height: 1),
           Expanded(child: _body(session)),
         ],
       ),
@@ -314,154 +310,65 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 }
 
-/// The personal welcome strip that turns a functional feed into a home.
-class _GreetingHeader extends StatelessWidget {
-  const _GreetingHeader({required this.session, required this.onDiscover});
-
-  final SessionState session;
-  final VoidCallback onDiscover;
-
-  String get _greeting {
-    final hour = DateTime.now().hour;
-    if (hour < 12) return 'Good morning';
-    if (hour < 18) return 'Good afternoon';
-    return 'Good evening';
-  }
+/// Clean quick-post input bar matching the reference design
+class _QuickPostBar extends StatelessWidget {
+  const _QuickPostBar({required this.onTap});
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final name = session.displayName;
-    final avatarName = session.isGuest ? 'guest' : session.username;
-    final subtitle = session.isRegistered
-        ? 'Here is what your communities are talking about.'
-        : session.isGuest
-        ? 'You are browsing anonymously — read along or join in.'
-        : 'Sign in to follow communities and join the conversation.';
-
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
-      decoration: BoxDecoration(
-        color: ShukColors.surface,
-        borderRadius: ShukRadius.card,
-        border: Border.all(color: ShukColors.line),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(2.5),
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      child: Material(
+        color: isDark ? ShukColors.surfaceDark : Colors.white,
+        borderRadius: ShukRadius.pill,
+        elevation: 0,
+        child: InkWell(
+          borderRadius: ShukRadius.pill,
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [ShukColors.brand, ShukColors.brandDark],
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: ShukColors.brand.withValues(alpha: 0.22),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: Container(
-              padding: const EdgeInsets.all(2),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                shape: BoxShape.circle,
-              ),
-              child: UserAvatar(
-                username: avatarName,
-                imageUrl: session.avatarUrl,
-                size: 42,
+              borderRadius: ShukRadius.pill,
+              border: Border.all(
+                color: isDark ? const Color(0xFF404347) : ShukColors.line,
               ),
             ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Row(
               children: [
-                Text(
-                  '$_greeting,',
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    color: ShukColors.inkMuted,
-                    letterSpacing: 0.1,
+                Icon(
+                  Icons.edit_outlined,
+                  size: 18,
+                  color: isDark ? const Color(0xFF9A959F) : ShukColors.inkFaint,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Share your thoughts...',
+                    style: TextStyle(
+                      color: isDark ? const Color(0xFF9A959F) : ShukColors.inkFaint,
+                      fontSize: 14,
+                    ),
                   ),
                 ),
-                const SizedBox(height: 1),
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        session.isRegistered ? 'u/$name' : name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          color: ShukColors.ink,
-                          letterSpacing: -0.35,
-                        ),
-                      ),
-                    ),
-                    if (session.isRegistered) ...[
-                      const SizedBox(width: 6),
-                      Container(
-                        width: 16,
-                        height: 16,
-                        decoration: const BoxDecoration(
-                          color: ShukColors.positive,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.check_rounded,
-                          size: 11,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    height: 1.35,
-                    color: ShukColors.inkMuted,
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration:       BoxDecoration(
+                    color: ShukColors.brand,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.send_rounded,
+                    size: 15,
+                    color: Colors.white,
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(width: 8),
-          Material(
-            color: ShukColors.brandSoft,
-            shape: const CircleBorder(),
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: onDiscover,
-              child: const Tooltip(
-                message: 'Discover communities',
-                child: SizedBox(
-                  width: 42,
-                  height: 42,
-                  child: Icon(
-                    Icons.explore_outlined,
-                    size: 20,
-                    color: ShukColors.brand,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -497,7 +404,7 @@ class _GuestBanner extends ConsumerWidget {
                 color: ShukColors.brand.withValues(alpha: 0.18),
               ),
             ),
-            child: const Icon(
+            child:       Icon(
               Icons.visibility_outlined,
               size: 16,
               color: ShukColors.brand,
@@ -509,7 +416,7 @@ class _GuestBanner extends ConsumerWidget {
               isGuest
                   ? 'Browsing as guest — read only'
                   : 'Browsing as a visitor — read only',
-              style: const TextStyle(
+              style:       TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w600,
                 color: ShukColors.brandDark,

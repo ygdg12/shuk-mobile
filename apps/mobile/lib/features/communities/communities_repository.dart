@@ -15,7 +15,7 @@ class CommunitiesRepository {
   Future<Map<String, dynamic>> list({String? cursor}) async {
     final res = await _dio.get(
       '/communities',
-      queryParameters: {if (cursor != null) 'cursor': cursor, 'sort': 'new'},
+      queryParameters: {'cursor': ?cursor, 'sort': 'new'},
     );
     return res.data as Map<String, dynamic>;
   }
@@ -54,7 +54,7 @@ class CommunitiesRepository {
       '/communities',
       data: {
         'name': name,
-        if (description != null) 'description': description,
+        'description': ?description,
         'visibility': visibility,
       },
     );

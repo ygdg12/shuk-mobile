@@ -51,11 +51,11 @@ class _SignInSheet extends ConsumerWidget {
                 width: 56,
                 height: 56,
                 alignment: Alignment.center,
-                decoration: const BoxDecoration(
+                decoration:       BoxDecoration(
                   color: ShukColors.brandSoft,
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(
+                child:       Icon(
                   Icons.lock_outline_rounded,
                   size: 26,
                   color: ShukColors.brand,

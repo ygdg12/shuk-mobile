@@ -132,7 +132,7 @@ class _InterestsScreenState extends ConsumerState<InterestsScreen> {
     final progress = total == 0 ? 0.0 : (count / total).clamp(0.0, 1.0);
 
     return Container(
-      decoration: const BoxDecoration(
+      decoration:       BoxDecoration(
         color: Colors.white,
         border: Border(top: BorderSide(color: ShukColors.line)),
       ),
@@ -172,7 +172,7 @@ class _InterestsScreenState extends ConsumerState<InterestsScreen> {
                       prefs.hasEnough
                           ? '$count of $total selected'
                           : 'Pick ${prefs.remaining} more to continue',
-                      style: const TextStyle(
+                      style:       TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w700,
                         color: ShukColors.ink,
@@ -188,7 +188,7 @@ class _InterestsScreenState extends ConsumerState<InterestsScreen> {
                   value: progress,
                   minHeight: 6,
                   backgroundColor: ShukColors.field,
-                  valueColor: const AlwaysStoppedAnimation(ShukColors.brand),
+                  valueColor:       AlwaysStoppedAnimation(ShukColors.brand),
                 ),
               ),
               const SizedBox(height: 14),
@@ -240,17 +240,7 @@ class _TopicTile extends StatelessWidget {
         duration: const Duration(milliseconds: 150),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          gradient: selected
-              ? LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    ShukColors.brandSoft,
-                    Color.lerp(ShukColors.brandSoft, Colors.white, 0.35)!,
-                  ],
-                )
-              : null,
-          color: selected ? null : Colors.white,
+          color: selected ? ShukColors.brandSoft : Colors.white,
           borderRadius: ShukRadius.card,
           border: Border.all(
             color: selected ? ShukColors.brand : ShukColors.line,
@@ -374,7 +364,7 @@ class _SelectionBadge extends StatelessWidget {
       ),
       child: Text(
         '$count/$total',
-        style: const TextStyle(
+        style:       TextStyle(
           fontSize: 11.5,
           fontWeight: FontWeight.w800,
           color: ShukColors.cream,

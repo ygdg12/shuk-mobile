@@ -29,10 +29,7 @@ class _FakeSearchRepository extends SearchRepository {
 Widget _app(_FakeSearchRepository repo) {
   return ProviderScope(
     overrides: [searchRepositoryProvider.overrideWithValue(repo)],
-    child: MaterialApp(
-      theme: buildTheme(),
-      home: const SearchScreen(),
-    ),
+    child: MaterialApp(theme: buildTheme(), home: const SearchScreen()),
   );
 }
 
@@ -53,6 +50,26 @@ void main() {
     },
     'comments': {'data': [], 'total': 0},
   };
+
+  testWidgets('idle state shows no mock topics or popular posts', (
+    tester,
+  ) async {
+    final repo = _FakeSearchRepository();
+    await tester.pumpWidget(_app(repo));
+
+    expect(find.text('Search Shuk'), findsOneWidget);
+    expect(
+      find.text(
+        'Type a word or phrase to find posts, communities and comments.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Trending Topics 🔥'), findsNothing);
+    expect(find.text('Popular Posts'), findsNothing);
+    expect(find.text('Let it out...'), findsNothing);
+    expect(find.text("You're stronger than you think 💜"), findsNothing);
+    expect(repo.lastQuery, isNull);
+  });
 
   testWidgets('submitting the field renders community and post results', (
     tester,

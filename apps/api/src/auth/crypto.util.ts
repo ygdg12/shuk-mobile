@@ -18,5 +18,5 @@ export function randomToken(bytes = 32): string {
 }
 
 export function generateOtp(): string {
-  return String(randomInt(100000, 999999));
+  return String(randomInt(100000, 1_000_000));
 }

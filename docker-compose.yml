@@ -158,7 +158,7 @@ services:
       [
         'sh',
         '-c',
-        'cd /app/apps/api && rm -f tsconfig.tsbuildinfo && /app/node_modules/.bin/nest start --watch',
+        'cd /app/apps/api && rm -f tsconfig.tsbuildinfo dist/tsconfig.tsbuildinfo && /app/node_modules/.bin/nest start --watch',
       ]
     volumes:
 
@@ -248,7 +248,7 @@ services:
       [
         'sh',
         '-c',
-        'cd /app/apps/admin && rm -f tsconfig.tsbuildinfo && /app/node_modules/.bin/nest start --watch',
+        'cd /app/apps/admin && rm -f tsconfig.tsbuildinfo dist/tsconfig.tsbuildinfo && /app/node_modules/.bin/nest start --watch',
       ]
     volumes:
 

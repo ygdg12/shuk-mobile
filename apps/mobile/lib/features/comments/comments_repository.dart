@@ -20,7 +20,7 @@ class CommentsRepository {
   Future<void> create(String postId, String body, {String? parentId}) async {
     await _dio.post(
       '/posts/$postId/comments',
-      data: {'body': body, if (parentId != null) 'parentId': parentId},
+      data: {'body': body, 'parentId': ?parentId},
     );
   }
 }

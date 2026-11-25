@@ -89,44 +89,28 @@ class AuthScaffold extends StatelessWidget {
                         child: ClipPath(
                           clipper: const OrganicWaveClipper(),
                           child: Container(
-                            decoration: const BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [
-                                  Color(0xFF252833),
-                                  Color(0xFF1A1B22),
-                                  Color(0xFF111216),
-                                ],
-                                stops: [0.0, 0.24, 1.0],
-                              ),
+                            decoration:       BoxDecoration(
+                              color: ShukColors.dark,
                             ),
                             child: Stack(
                               children: [
                                 // Subtle orange glow inside the sheet
-                                Positioned(
-                                  top: -70,
-                                  right: -70,
-                                  child: IgnorePointer(
-                                    child: Container(
-                                      width: 230,
-                                      height: 230,
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        gradient: RadialGradient(
-                                          colors: [
-                                            ShukColors.orange.withValues(
-                                              alpha: 0.16,
-                                            ),
-                                            ShukColors.orange.withValues(
-                                              alpha: 0.0,
-                                            ),
-                                          ],
+                                  Positioned(
+                                    top: -70,
+                                    right: -70,
+                                    child: IgnorePointer(
+                                      child: Container(
+                                        width: 230,
+                                        height: 230,
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          color: ShukColors.brand.withValues(
+                                            alpha: 0.10,
+                                          ),
                                         ),
                                       ),
                                     ),
                                   ),
-                                ),
                                 SingleChildScrollView(
                                   padding: const EdgeInsets.fromLTRB(
                                     26,
@@ -236,14 +220,14 @@ class AuthScaffold extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: ShukColors.orange.withValues(alpha: 0.14),
+          color: ShukColors.brand.withValues(alpha: 0.14),
           borderRadius: ShukRadius.pill,
-          border: Border.all(color: ShukColors.orange.withValues(alpha: 0.24)),
+          border: Border.all(color: ShukColors.brand.withValues(alpha: 0.24)),
         ),
         child: Text(
           text,
-          style: const TextStyle(
-            color: ShukColors.orange,
+          style:       TextStyle(
+            color: ShukColors.brand,
             fontSize: 10.5,
             fontWeight: FontWeight.w800,
             letterSpacing: 1.4,
@@ -277,11 +261,7 @@ class AuthScaffold extends StatelessWidget {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(9),
-              gradient: const LinearGradient(
-                colors: [ShukColors.orange, ShukColors.brandDark],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
+              color: ShukColors.brand,
             ),
             child: const Text(
               'S',
@@ -294,7 +274,7 @@ class AuthScaffold extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 7),
-          const Text(
+                Text(
             'shuk',
             style: TextStyle(
               color: ShukColors.ink,
@@ -336,13 +316,7 @@ class AuthScaffold extends StatelessWidget {
             height: cardSize * 1.14,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              gradient: RadialGradient(
-                colors: [
-                  ShukColors.cream.withValues(alpha: 0.9),
-                  const Color(0xFFFFF8F3).withValues(alpha: 0.0),
-                ],
-                stops: const [0.35, 1.0],
-              ),
+              color: ShukColors.cream.withValues(alpha: 0.5),
             ),
           ),
 
@@ -352,11 +326,7 @@ class AuthScaffold extends StatelessWidget {
             height: cardSize,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(radius),
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Colors.white, Color(0xFFFFF4EC)],
-              ),
+              color: Colors.white,
               border: Border.all(color: ShukColors.line),
               boxShadow: [
                 BoxShadow(
@@ -388,7 +358,7 @@ class AuthScaffold extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: ShukColors.orange.withValues(alpha: 0.28),
+                  color: ShukColors.brand.withValues(alpha: 0.28),
                   width: 1.4,
                 ),
               ),
@@ -408,7 +378,7 @@ class AuthScaffold extends StatelessWidget {
             left: -size * 0.01,
             child: _buildFloatingBadge(
               icon: Icons.auto_awesome_rounded,
-              color: ShukColors.orange,
+              color: ShukColors.brand,
               size: size * 0.18,
             ),
           ),
@@ -427,10 +397,10 @@ class AuthScaffold extends StatelessWidget {
   }
 
   Widget _buildFallbackIllustration() {
-    return const ColoredBox(
+    return       ColoredBox(
       color: Color(0xFFFFF4EC),
       child: Center(
-        child: Icon(Icons.auto_awesome, size: 56, color: ShukColors.orange),
+        child: Icon(Icons.auto_awesome, size: 56, color: ShukColors.brand),
       ),
     );
   }
@@ -474,12 +444,7 @@ class _AuthBackdrop extends StatelessWidget {
           const Positioned.fill(
             child: DecoratedBox(
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomCenter,
-                  colors: [Color(0xFFFFF6EF), Colors.white, Color(0xFFFFFBF8)],
-                  stops: [0.0, 0.5, 1.0],
-                ),
+                color: Color(0xFFFFF8F3),
               ),
             ),
           ),
@@ -492,12 +457,7 @@ class _AuthBackdrop extends StatelessWidget {
                 height: 300,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [
-                      ShukColors.orange.withValues(alpha: 0.10),
-                      ShukColors.orange.withValues(alpha: 0.0),
-                    ],
-                  ),
+                  color: ShukColors.brand.withValues(alpha: 0.08),
                 ),
               ),
             ),
@@ -509,12 +469,7 @@ class _AuthBackdrop extends StatelessWidget {
                 height: 260,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [
-                      ShukColors.cream.withValues(alpha: 0.65),
-                      ShukColors.cream.withValues(alpha: 0.0),
-                    ],
-                  ),
+                  color: ShukColors.cream.withValues(alpha: 0.45),
                 ),
               ),
             ),
@@ -527,7 +482,7 @@ class _AuthBackdrop extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: ShukColors.orange.withValues(alpha: 0.12),
+                    color: ShukColors.brand.withValues(alpha: 0.12),
                     width: 1.3,
                   ),
                 ),
@@ -658,8 +613,8 @@ class _AuthFieldState extends State<AuthField> {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(16),
-                borderSide: const BorderSide(
-                  color: ShukColors.orange,
+                borderSide:       BorderSide(
+                  color: ShukColors.brand,
                   width: 1.8,
                 ),
               ),
@@ -743,14 +698,10 @@ class _SubmitButtonState extends State<SubmitButton>
           padding: const EdgeInsets.symmetric(horizontal: 6),
           decoration: BoxDecoration(
             borderRadius: ShukRadius.pill,
-            gradient: const LinearGradient(
-              colors: [ShukColors.orange, ShukColors.brandDark],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
+            color: ShukColors.brand,
             boxShadow: [
               BoxShadow(
-                color: ShukColors.orange.withValues(alpha: 0.38),
+                color: ShukColors.brand.withValues(alpha: 0.38),
                 blurRadius: 20,
                 offset: const Offset(0, 8),
               ),

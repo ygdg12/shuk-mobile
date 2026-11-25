@@ -40,28 +40,34 @@ export class FeedService {
       .createQueryBuilder('p')
       .where('p.status = :status', { status: PostStatus.PUBLISHED });
 
+    let communityIds: string[] = [];
     if (kind === 'home' && userId) {
       // Community membership is the primary interest signal, because it is an
       // explicit act. A member who has just picked their topics and joined
       // nothing would otherwise see an empty feed, so the saved topics expand
       // into matching public communities as a fallback.
-      const communityIds = await this.homeCommunityIds(userId);
-      if (!communityIds.length) {
-        return { data: [], nextCursor: null };
+      communityIds = await this.homeCommunityIds(userId);
+      if (communityIds.length) {
+        qb.andWhere('p.community_id IN (:...cids)', { cids: communityIds });
       }
-      qb.andWhere('p.community_id IN (:...cids)', { cids: communityIds });
-
-      // Hidden posts are excluded in SQL. Loading the user's hidden rows and
-      // excluding them in JS meant reading the whole table for that user on
-      // every single feed request.
-      qb.andWhere(
-        'NOT EXISTS (SELECT 1 FROM hidden_posts hp WHERE hp.post_id = p.id AND hp.user_id = :userId)',
-        { userId },
-      );
+      this.excludeHidden(qb, userId);
     }
 
     const decoded = decodeFeedCursor(cursor);
-    const { rows, hasMore, nextOffset } = await this.page(qb, strategy, decoded);
+    let pageResult = await this.page(qb, strategy, decoded);
+
+    // A fresh account may have no memberships, interests that match no public
+    // community, or communities with no posts in them. Never leave the home
+    // feed empty while published posts exist elsewhere — retry unscoped.
+    if (kind === 'home' && userId && communityIds.length && !pageResult.rows.length) {
+      const publicQb = this.posts
+        .createQueryBuilder('p')
+        .where('p.status = :status', { status: PostStatus.PUBLISHED });
+      this.excludeHidden(publicQb, userId);
+      pageResult = await this.page(publicQb, strategy, decoded);
+    }
+
+    const { rows, hasMore, nextOffset } = pageResult;
 
     const last = rows[rows.length - 1];
     return {
@@ -79,6 +85,16 @@ export class FeedService {
                 : { mode: 'offset', offset: nextOffset },
             ),
     };
+  }
+
+  private excludeHidden(qb: SelectQueryBuilder<Post>, userId: string): void {
+    // Hidden posts are excluded in SQL. Loading the user's hidden rows and
+    // excluding them in JS meant reading the whole table for that user on
+    // every single feed request.
+    qb.andWhere(
+      'NOT EXISTS (SELECT 1 FROM hidden_posts hp WHERE hp.post_id = p.id AND hp.user_id = :userId)',
+      { userId },
+    );
   }
 
   /**

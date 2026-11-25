@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../core/formatting.dart';
 import '../core/ui/shuk_curved_nav_bar.dart';
+import '../core/ui/states.dart';
 import '../features/auth/screens/home_screen.dart';
 import '../features/auth/screens/login_screen.dart';
 import '../features/auth/screens/signup_flow_screen.dart';
@@ -13,6 +14,7 @@ import '../features/splash/splash_screen.dart';
 import '../features/onboarding/onboarding_screen.dart';
 import '../features/chat/screens/chats_screen.dart';
 import '../features/chat/screens/dm_screen.dart';
+import '../features/chat/screens/inbox_screen.dart';
 import '../features/chat/screens/join_room_screen.dart';
 import '../features/chat/screens/room_screen.dart';
 import '../features/communities/screens/communities_screen.dart';
@@ -32,7 +34,7 @@ import '../features/notifications/screens/notifications_screen.dart';
 const _authPaths = {'/login', '/signup', '/verify-email'};
 
 /// Routes that read or write personalised data.
-const _registeredPaths = {'/notifications', '/interests'};
+const _registeredPaths = {'/notifications', '/inbox', '/interests'};
 
 /// Same, for branches whose children carry path parameters — an exact match
 /// would never see `/chats/room/abc`.
@@ -73,6 +75,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       }
       return null;
     },
+    errorBuilder: (context, state) => Scaffold(
+      appBar: AppBar(title: const Text('Page not found')),
+      body: ErrorView(
+        message: 'We could not open this page. Please try again.',
+        onRetry: () => context.go('/home'),
+      ),
+    ),
     routes: [
       GoRoute(
         path: '/splash',
@@ -183,6 +192,11 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           StatefulShellBranch(
             routes: [
+              GoRoute(path: '/inbox', builder: (_, _) => const InboxScreen()),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
               GoRoute(path: '/search', builder: (_, _) => const SearchScreen()),
             ],
           ),
@@ -202,6 +216,13 @@ final routerProvider = Provider<GoRouter>((ref) {
                       GoRoute(
                         path: 'create-post',
                         parentNavigatorKey: _rootNavigatorKey,
+                        // Deep links and restored state have no `extra`, so
+                        // send them back to the community instead of casting
+                        // null to String.
+                        redirect: (_, state) {
+                          if (state.extra is String) return null;
+                          return '/communities/${state.pathParameters['slug']}';
+                        },
                         builder: (_, state) => CreatePostScreen(
                           slug: state.pathParameters['slug']!,
                           communityId: state.extra as String,
@@ -227,7 +248,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   );
 });
 
-/// Bottom navigation shell holding the four top-level destinations.
+/// Bottom navigation shell holding the five top-level destinations.
 class _AppShell extends StatelessWidget {
   const _AppShell({required this.shell});
 
@@ -251,6 +272,11 @@ class _AppShell extends StatelessWidget {
             icon: Icons.home_outlined,
             selectedIcon: Icons.home_rounded,
             label: 'Home',
+          ),
+          ShukNavItem(
+            icon: Icons.mark_chat_unread_outlined,
+            selectedIcon: Icons.mark_chat_unread_rounded,
+            label: 'Inbox',
           ),
           ShukNavItem(
             icon: Icons.search_outlined,

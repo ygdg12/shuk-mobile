@@ -294,7 +294,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                     )
                   : const Icon(Icons.casino_outlined, size: 20),
               style: IconButton.styleFrom(
-                side: const BorderSide(color: ShukColors.line),
+                side:       BorderSide(color: ShukColors.line),
                 shape: const RoundedRectangleBorder(
                   borderRadius: ShukRadius.field,
                 ),

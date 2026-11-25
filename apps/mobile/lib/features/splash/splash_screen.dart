@@ -128,14 +128,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                   height: size.width * 0.85 * _glowPulse.value,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    gradient: RadialGradient(
-                      colors: [
-                        ShukColors.orange.withValues(alpha: 0.22),
-                        ShukColors.orange.withValues(alpha: 0.06),
-                        Colors.transparent,
-                      ],
-                      stops: const [0.0, 0.45, 1.0],
-                    ),
+                    color: ShukColors.brand.withValues(alpha: 0.12),
                   ),
                 ),
               );
@@ -264,7 +257,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const Text(
+              Text(
           'Shuk',
           style: TextStyle(
             fontSize: 72,
@@ -281,7 +274,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
             return CustomPaint(
               size: const Size(180, 16),
               painter: _AnimatedSwoopPainter(
-                color: ShukColors.orange,
+                color: ShukColors.gold,
                 progress: _swoopProgress.value,
               ),
             );
@@ -302,7 +295,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
           height: size,
           decoration: BoxDecoration(
             color: index == 1
-                ? ShukColors.orange
+                ? ShukColors.gold
                 : ShukColors.cream.withValues(alpha: 0.5),
             shape: BoxShape.circle,
           ),

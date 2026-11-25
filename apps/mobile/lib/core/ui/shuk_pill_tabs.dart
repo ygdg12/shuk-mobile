@@ -2,11 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../theme.dart';
 
-/// Segmented pill tabs used on Home (feed kinds) and Chats (Messages/Rooms).
+/// Segmented pill tabs matching the modern Shuk design.
 ///
-/// Full-width row of equal pills; the active one fills with the brand gradient
-/// so the selection reads at a glance against white surfaces. Optional icons
-/// let a screen add a little more personality without changing the rhythm.
+/// Full-width row of equal pills; the active one fills with solid brand color
+/// (Muted Lavender) and white text, while inactive pills use a soft dusty-rose tint.
 class ShukPillTabs extends StatelessWidget {
   const ShukPillTabs({
     super.key,
@@ -23,44 +22,37 @@ class ShukPillTabs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      color: ShukColors.surface,
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+      color: Colors.transparent,
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       child: Row(
         children: [
           for (var i = 0; i < labels.length; i++)
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 4),
                 child: InkWell(
                   borderRadius: ShukRadius.pill,
                   onTap: () => onChanged(i),
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
                     curve: Curves.easeOutCubic,
-                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    padding: const EdgeInsets.symmetric(vertical: 9),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      gradient: i == selected
-                          ? const LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [ShukColors.brand, ShukColors.brandDark],
-                            )
-                          : null,
-                      color: i == selected ? null : ShukColors.field,
+                      color: i == selected
+                          ? ShukColors.brand
+                          : (isDark
+                              ? ShukColors.fieldDark
+                              : ShukColors.dustyRose.withValues(alpha: 0.35)),
                       borderRadius: ShukRadius.pill,
-                      border: Border.all(
-                        color: i == selected
-                            ? Colors.transparent
-                            : ShukColors.line,
-                      ),
                       boxShadow: i == selected
                           ? [
                               BoxShadow(
-                                color: ShukColors.brand.withValues(alpha: 0.22),
-                                blurRadius: 10,
-                                offset: const Offset(0, 4),
+                                color: ShukColors.brand.withValues(alpha: 0.3),
+                                blurRadius: 8,
+                                offset: const Offset(0, 3),
                               ),
                             ]
                           : null,
@@ -74,9 +66,11 @@ class ShukPillTabs extends StatelessWidget {
                             size: 15,
                             color: i == selected
                                 ? Colors.white
-                                : ShukColors.inkMuted,
+                                : (isDark
+                                    ? const Color(0xFFB9B4BF)
+                                    : ShukColors.inkMuted),
                           ),
-                          const SizedBox(width: 6),
+                          const SizedBox(width: 5),
                         ],
                         Flexible(
                           child: Text(
@@ -89,7 +83,9 @@ class ShukPillTabs extends StatelessWidget {
                               letterSpacing: -0.1,
                               color: i == selected
                                   ? Colors.white
-                                  : ShukColors.inkMuted,
+                                  : (isDark
+                                      ? const Color(0xFFB9B4BF)
+                                      : ShukColors.ink),
                             ),
                           ),
                         ),

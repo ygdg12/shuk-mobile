@@ -13,7 +13,7 @@ send no `Authorization` header to browse as a visitor or guest.
 |--------|------|------|-------------|
 | POST | `/auth/signup` | — | Register `email` + `password`; mails a 6-digit OTP and returns `{ status: "pending_verification", email }` (no tokens) |
 | POST | `/auth/resend-verification` | — | Re-mail the OTP for `{ email }`; min 30s between sends — throttled 5/min |
-| POST | `/auth/verify-email` | — | Confirm `{ email, code }`; returns `{ email, registrationToken }` (one-token, `purpose: "username"`, 10 min) |
+| POST | `/auth/verify-email` | — | Confirm `{ email, otp }` (`code` accepted as an alias); returns `{ registrationToken }` (one-token, `purpose: "username"`, 30 min) |
 | POST | `/auth/username` | registration token | Set `{ username }` with the registration JWT; returns access + refresh |
 | GET | `/auth/suggest-username` | — | Suggest an unused playful `username` (3 digits, collision-checked) |
 | POST | `/auth/login` | — | Sign in with `username` **or** `email` + `password`; returns access + refresh |
@@ -126,7 +126,8 @@ rejection on any write route.
 | GET | `/feed?kind=home\|popular\|new` | optional | Cursor-paginated; ranking by `comment_count` |
 
 `kind=home` is personalised: joined communities first, and — for a member who
-has joined nothing — public communities matching their saved interests.
+has joined nothing — public communities matching their saved interests. When
+neither yields any community, it falls back to all public posts.
 
 ## Users (Phase 3)
 

@@ -4,34 +4,34 @@
   <meta name="csrf-token" content="{{csrfToken}}" />
   {{> head}}
 </head>
-<body class="bg-slate-50 text-slate-900 min-h-screen">
+<body class="bg-base-200 text-base-content min-h-screen">
   {{> nav}}
   <main class="max-w-6xl mx-auto px-4 sm:px-6 py-8">
-    <h1 class="text-2xl font-semibold text-slate-900">Users</h1>
-    <p class="text-slate-500 text-sm mt-1">{{#if users}}{{users.length}} accounts{{else}}No accounts yet{{/if}}</p>
+    <h1 class="text-2xl font-semibold text-base-content">Users</h1>
+    <p class="text-base-content/60 text-sm mt-1">{{#if users}}{{users.length}} accounts{{else}}No accounts yet{{/if}}</p>
 
-    <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden mt-6">
-      <table class="w-full text-sm">
-        <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-          <tr class="text-left">
-            <th class="px-5 py-3 font-medium">Username</th>
-            <th class="px-5 py-3 font-medium">Email</th>
-            <th class="px-5 py-3 font-medium">Status</th>
-            <th class="px-5 py-3 font-medium">Joined</th>
-            <th class="px-5 py-3 font-medium text-right">Actions</th>
+    <div class="bg-base-100 rounded-2xl border border-base-300 overflow-hidden mt-6">
+      <table class="table table-sm w-full">
+        <thead class="text-xs uppercase tracking-wide text-base-content/60">
+          <tr>
+            <th class="px-5 py-3">Username</th>
+            <th class="px-5 py-3">Email</th>
+            <th class="px-5 py-3">Status</th>
+            <th class="px-5 py-3">Joined</th>
+            <th class="px-5 py-3 text-right">Actions</th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-slate-100">
+        <tbody class="divide-y divide-base-300">
           {{#each users}}
-          <tr class="hover:bg-slate-50">
-            <td class="px-5 py-3 font-medium text-slate-900">{{username}}</td>
-            <td class="px-5 py-3 text-slate-600">{{email}}</td>
+          <tr class="hover:bg-base-200">
+            <td class="px-5 py-3 font-medium text-base-content">{{username}}</td>
+            <td class="px-5 py-3 text-base-content/70">{{email}}</td>
             <td class="px-5 py-3">{{> statusBadge status=status}}</td>
-            <td class="px-5 py-3 text-slate-500">{{createdAt}}</td>
+            <td class="px-5 py-3 text-base-content/60">{{createdAt}}</td>
             <td class="px-5 py-3 text-right whitespace-nowrap">
-              <button type="button" class="user-action text-emerald-600 hover:text-emerald-700 mr-3" data-id="{{id}}" data-action="unsuspend">Unsuspend</button>
-              <button type="button" class="user-action text-amber-600 hover:text-amber-700 mr-3" data-id="{{id}}" data-action="suspend">Suspend</button>
-              <button type="button" class="user-action text-red-600 hover:text-red-700" data-id="{{id}}" data-action="ban">Ban</button>
+              <button type="button" class="user-action text-success hover:text-success/80 mr-3" data-id="{{id}}" data-action="unsuspend">Unsuspend</button>
+              <button type="button" class="user-action text-warning hover:text-warning/80 mr-3" data-id="{{id}}" data-action="suspend">Suspend</button>
+              <button type="button" class="user-action text-error hover:text-error/80" data-id="{{id}}" data-action="ban">Ban</button>
             </td>
           </tr>
           {{/each}}

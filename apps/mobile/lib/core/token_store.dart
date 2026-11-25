@@ -36,11 +36,24 @@ class TokenStore {
   static Stream<void> get sessionExpired => _expired.stream;
   static void reportSessionExpired() => _expired.add(null);
 
+  static Future<RefreshOutcome>? _refreshing;
+
   /// Exchanges the refresh token for a fresh pair.
   ///
   /// [RefreshOutcome.unavailable] keeps whatever access token the caller
   /// already had, rather than wiping a session over a failed request.
   static Future<RefreshOutcome> refresh() async {
+    if (_refreshing != null) return _refreshing!;
+    final future = _doRefresh();
+    _refreshing = future;
+    try {
+      return await future;
+    } finally {
+      if (identical(_refreshing, future)) _refreshing = null;
+    }
+  }
+
+  static Future<RefreshOutcome> _doRefresh() async {
     final refreshToken = await secureStorage.read(key: refreshKey);
     if (refreshToken == null) return RefreshOutcome.unavailable;
     try {
@@ -74,10 +87,17 @@ class TokenStore {
   /// leave chat dead until the next cold start.
   static Future<String?> freshAccess() async {
     final token = await secureStorage.read(key: accessKey);
-    final remaining = token == null ? null : secondsUntilExpiry(token);
+    if (token == null) return null;
+    final remaining = secondsUntilExpiry(token);
     if (remaining != null && remaining > 30) return token;
-    if (await refresh() == RefreshOutcome.refreshed) {
+    final outcome = await refresh();
+    if (outcome == RefreshOutcome.refreshed) {
       return secureStorage.read(key: accessKey);
+    }
+    if (remaining != null && remaining <= 0) {
+      await secureStorage.deleteAll();
+      reportSessionExpired();
+      return null;
     }
     return token;
   }

@@ -88,7 +88,7 @@ class ChatRepository {
       '/rooms/$roomId/messages',
       queryParameters: {
         'take': take,
-        if (before != null) 'before': before,
+        'before': ?before,
       },
     );
     return asMapList(res.data);
@@ -143,7 +143,7 @@ class ChatRepository {
       '/dms/$conversationId/messages',
       queryParameters: {
         'take': take,
-        if (before != null) 'before': before,
+        'before': ?before,
       },
     );
     return asMapList(res.data);

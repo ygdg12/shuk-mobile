@@ -52,12 +52,11 @@ async function bootstrap() {
           scriptSrc: [
             "'self'",
             "'unsafe-inline'",
-            // Tailwind Play CDN compiles the utility classes in the browser.
+            // Tailwind browser build compiles the utility classes in the browser.
             "'unsafe-eval'",
-            'cdn.tailwindcss.com',
-            'unpkg.com',
+            'cdn.jsdelivr.net',
           ],
-          styleSrc: ["'self'", "'unsafe-inline'", 'cdn.tailwindcss.com'],
+          styleSrc: ["'self'", "'unsafe-inline'", 'cdn.jsdelivr.net'],
           imgSrc: ["'self'", 'data:', 'blob:'],
           connectSrc: ["'self'"],
         },
@@ -90,9 +89,15 @@ async function bootstrap() {
     }),
   );
 
-  app.setBaseViewsDir(join(__dirname, 'views'));
+  // In development the source views are bind-mounted, so read them directly
+  // instead of relying on the compiled copy staying in sync.
+  const viewsDir =
+    process.env.NODE_ENV === 'production'
+      ? join(__dirname, 'views')
+      : join(__dirname, '..', 'src', 'views');
+  app.setBaseViewsDir(viewsDir);
   app.setViewEngine('hbs');
-  hbs.registerPartials(join(__dirname, 'views', 'partials'));
+  hbs.registerPartials(join(viewsDir, 'partials'));
   (
     hbs as unknown as {
       registerHelper: (name: string, fn: (...args: unknown[]) => unknown) => void;

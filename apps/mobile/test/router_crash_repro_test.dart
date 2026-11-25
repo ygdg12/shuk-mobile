@@ -243,4 +243,18 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
   });
+
+  testWidgets('K: Share your thoughts opens communities, not a missing route',
+      (tester) async {
+    await _boot(tester);
+    await tester.tap(find.text('Share your thoughts...'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    final router = ProviderScope.containerOf(
+      tester.element(find.byType(MaterialApp)),
+    ).read(routerProvider);
+    expect(router.state.uri.path, '/communities');
+    expect(find.text('Page not found'), findsNothing);
+  });
 }

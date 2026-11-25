@@ -142,12 +142,12 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
     return Scaffold(
       appBar: AppBar(
         leading: const ShukBackButton(),
-        title: const Text('Chats'),
+        title: const Text('Messages'),
         actions: [
           if (_tab == 0)
             IconButton(
               tooltip: 'New message',
-              icon: const Icon(Icons.edit_outlined),
+              icon: const Icon(Icons.edit_note_rounded, size: 26),
               onPressed: () => _showStartDmSheet(context),
             )
           else ...[
@@ -275,7 +275,7 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
                           username ?? 'Unknown',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style:       TextStyle(
                             fontSize: 15.5,
                             fontWeight: FontWeight.w700,
                             color: ShukColors.ink,
@@ -284,23 +284,21 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: ShukColors.brandSoft,
-                          borderRadius: ShukRadius.pill,
-                        ),
-                        child: const Text(
-                          'DM',
-                          style: TextStyle(
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.6,
-                            color: ShukColors.brand,
+                      if (lastAt != null)
+                        Text(
+                          relativeTime(lastAt),
+                          style:       TextStyle(
+                            fontSize: 12,
+                            color: ShukColors.inkFaint,
                           ),
+                        ),
+                      const SizedBox(width: 8),
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration:       BoxDecoration(
+                          color: ShukColors.brand,
+                          shape: BoxShape.circle,
                         ),
                       ),
                     ],
@@ -308,7 +306,7 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
                   const SizedBox(height: 4),
                   Row(
                     children: [
-                      const Icon(
+                            Icon(
                         Icons.schedule_rounded,
                         size: 12.5,
                         color: ShukColors.inkFaint,
@@ -321,7 +319,7 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
                               : 'Last activity ${relativeTime(lastAt)} ago',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style:       TextStyle(
                             fontSize: 12.5,
                             color: ShukColors.inkMuted,
                           ),
@@ -342,7 +340,7 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
                 shape: BoxShape.circle,
                 border: Border.all(color: ShukColors.line),
               ),
-              child: const Icon(
+              child:       Icon(
                 Icons.chevron_right_rounded,
                 size: 18,
                 color: ShukColors.inkFaint,
@@ -483,7 +481,7 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
                   'u/${username ?? 'Someone'} wants “$name”',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style:       TextStyle(
                     fontSize: 14,
                     height: 1.35,
                     fontWeight: FontWeight.w700,
@@ -491,7 +489,7 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
                   ),
                 ),
                 const SizedBox(height: 3),
-                const Text(
+                      Text(
                   'Approve it and the room is created for you both.',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -569,7 +567,7 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
                 color: ShukColors.warning.withValues(alpha: 0.18),
               ),
             ),
-            child: const Icon(
+            child:       Icon(
               Icons.hourglass_top_rounded,
               color: ShukColors.warning,
               size: 20,
@@ -584,14 +582,14 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
                   '“$name” — waiting on u/${username ?? 'them'}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style:       TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
                     color: ShukColors.ink,
                   ),
                 ),
                 const SizedBox(height: 3),
-                const Text(
+                      Text(
                   'Sent. Nothing exists until they approve.',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -666,20 +664,13 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
               height: 48,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    ShukColors.brandSoft,
-                    ShukColors.brand.withValues(alpha: 0.16),
-                  ],
-                ),
+                color: ShukColors.brandSoft,
                 borderRadius: BorderRadius.circular(15),
                 border: Border.all(
                   color: ShukColors.brand.withValues(alpha: 0.14),
                 ),
               ),
-              child: const Icon(
+              child:       Icon(
                 Icons.meeting_room_outlined,
                 color: ShukColors.brand,
                 size: 22,
@@ -697,7 +688,7 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
                           name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style:       TextStyle(
                             fontSize: 15.5,
                             fontWeight: FontWeight.w700,
                             color: ShukColors.ink,
@@ -706,7 +697,7 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
                       ),
                       if (room['isPrivate'] == true) ...[
                         const SizedBox(width: 5),
-                        const Icon(
+                              Icon(
                           Icons.lock_outline_rounded,
                           size: 13,
                           color: ShukColors.inkFaint,
@@ -723,7 +714,7 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
                             color: ShukColors.warningSoft,
                             borderRadius: ShukRadius.pill,
                           ),
-                          child: const Text(
+                          child:       Text(
                             'Owner',
                             style: TextStyle(
                               fontSize: 9.5,
@@ -744,7 +735,7 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
                         : description,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style:       TextStyle(
                       fontSize: 12.5,
                       color: ShukColors.inkMuted,
                     ),
@@ -762,7 +753,7 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
                 shape: BoxShape.circle,
                 border: Border.all(color: ShukColors.line),
               ),
-              child: const Icon(
+              child:       Icon(
                 Icons.chevron_right_rounded,
                 size: 18,
                 color: ShukColors.inkFaint,
@@ -1052,14 +1043,7 @@ class _TabIntro extends StatelessWidget {
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 4),
       padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Colors.white,
-            Color.lerp(Colors.white, accent, 0.07)!,
-          ],
-        ),
+        color: Colors.white,
         borderRadius: ShukRadius.card,
         border: Border.all(color: accent.withValues(alpha: 0.14)),
       ),
@@ -1082,7 +1066,7 @@ class _TabIntro extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
+                  style:       TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
                     letterSpacing: -0.25,
@@ -1094,7 +1078,7 @@ class _TabIntro extends StatelessWidget {
                   subtitle,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style:       TextStyle(
                     fontSize: 12,
                     height: 1.35,
                     color: ShukColors.inkMuted,

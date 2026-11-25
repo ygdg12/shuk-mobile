@@ -86,14 +86,14 @@ class _DmScreenState extends ConsumerState<DmScreen> {
                     Text(
                       _username ?? 'Conversation',
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style:       TextStyle(
                         fontSize: 16.5,
                         fontWeight: FontWeight.w700,
                         color: ShukColors.ink,
                       ),
                     ),
                     const SizedBox(height: 1),
-                    const Text(
+                          Text(
                       'Direct message',
                       style: TextStyle(
                         fontSize: 11.5,

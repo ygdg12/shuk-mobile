@@ -29,7 +29,6 @@ import {
   UpdateCommunitySettingsDto,
 } from './dto/community.dto';
 
-/** How long a community invite link stays usable. */
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 @Injectable()
@@ -100,8 +99,6 @@ export class CommunitiesService {
     const member = userId
       ? await this.members.findOne({ where: { communityId: community.id, userId } })
       : null;
-    // A private community is invisible to everyone who has not joined, so it
-    // 404s rather than 403s - its very existence is not public knowledge.
     if (community.visibility === CommunityVisibility.PRIVATE && !member) {
       throw new NotFoundException('Community not found');
     }
@@ -125,18 +122,12 @@ export class CommunitiesService {
   ): Promise<CursorPage<ReturnType<CommunitiesService['toCommunityDto']>>> {
     const decoded = decodeCursor(cursor);
     const qb = this.communities.createQueryBuilder('c');
+
     if (userId) {
-      // Public communities plus the private ones this member belongs to, so a
-      // private community is discoverable to those already inside it but to
-      // nobody else.
-      qb.leftJoin(
-        CommunityMember,
-        'm',
-        'm.community_id = c.id AND m.user_id = :uid',
-        { uid: userId },
-      ).where('(c.visibility = :vis OR m.id IS NOT NULL)', {
-        vis: CommunityVisibility.PUBLIC,
-      });
+      qb.where(
+        '(c.visibility = :vis OR c.id IN (SELECT cm.community_id FROM community_members cm WHERE cm.user_id = :uid))',
+        { vis: CommunityVisibility.PUBLIC, uid: userId },
+      );
     } else {
       qb.where('c.visibility = :vis', { vis: CommunityVisibility.PUBLIC });
     }
@@ -144,14 +135,12 @@ export class CommunitiesService {
     if (decoded) {
       qb.andWhere(
         '(c.created_at < :createdAt OR (c.created_at = :createdAt AND c.id < :id))',
-        { createdAt: decoded.createdAt, id: decoded.id },
+        { createdAt: new Date(decoded.createdAt), id: decoded.id },
       );
     }
 
-    if (sort === 'new') {
+    if (sort === 'new' || sort === 'trending') {
       qb.orderBy('c.created_at', 'DESC').addOrderBy('c.id', 'DESC');
-    } else {
-      qb.orderBy('c.created_at', 'DESC');
     }
 
     const rows = await qb.take(21).getMany();
@@ -192,10 +181,6 @@ export class CommunitiesService {
     return { joined: true };
   }
 
-  /**
-   * Mints a shareable invite link for a community. Moderators only: it is the
-   * credential that gets someone past a private community's door.
-   */
   async createInvite(userId: string, communityId: string) {
     await this.assertModerator(userId, communityId);
     const rawToken = randomBytes(32).toString('base64url');
@@ -207,9 +192,6 @@ export class CommunitiesService {
         expiresAt: new Date(Date.now() + INVITE_TTL_MS),
       }),
     );
-    // The token is handed to a client that replays it as
-    // `POST /api/v1/communities/join?token=`, so this path must match the
-    // mounted controller exactly.
     const base = process.env.API_URL ?? 'http://localhost:3021';
     return {
       token: rawToken,
@@ -217,11 +199,6 @@ export class CommunitiesService {
     };
   }
 
-  /**
-   * Redeems an invite token. Works for either visibility: a public community
-   * needs no token, but joining by one is harmless; a private community can
-   * only be entered this way.
-   */
   async joinByToken(userId: string, token: string) {
     if (!token) throw new BadRequestException('Invitation token required');
     await this.assertActiveUser(userId);

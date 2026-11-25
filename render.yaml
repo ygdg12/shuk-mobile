@@ -57,6 +57,14 @@ services:
         value: "false"
       - key: EMAIL_VERIFICATION_MODE
         value: "otp"
+      # Set these in the Render dashboard. Without a key/sender, signup returns
+      # 503 instead of silently creating an account nobody can verify.
+      - key: BREVO_API_KEY
+        sync: false
+      - key: BREVO_SENDER_EMAIL
+        sync: false
+      - key: BREVO_SENDER_NAME
+        value: "Shuk"
       - key: PAYMENT_PROVIDER
         value: "mock"
       - key: RANKING_TIME_DECAY_ENABLED

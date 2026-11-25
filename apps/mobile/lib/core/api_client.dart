@@ -37,10 +37,9 @@ final dioProvider = Provider<Dio>((ref) {
               final clone = await dio.fetch(req);
               return handler.resolve(clone);
             }
-          } else if (outcome == RefreshOutcome.rejected) {
-            // The server has seen the refresh token and said no: this session
-            // is over, so drop the credentials and let the UI fall back to the
-            // signed-out state instead of retrying authorised calls forever.
+          } else {
+            // When refreshing fails (rejected, or no refresh token at all),
+            // this session is no longer valid. Drop credentials and report.
             await secureStorage.deleteAll();
             TokenStore.reportSessionExpired();
           }

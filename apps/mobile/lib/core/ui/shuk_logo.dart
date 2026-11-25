@@ -61,10 +61,10 @@ class ShukLogo extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 2),
-        // Orange brush stroke swoop
+        // Gold brush stroke swoop
         CustomPaint(
           size: Size(size * 1.9, size * 0.22),
-          painter: const _BrushSwoopPainter(color: ShukColors.orange),
+          painter:       _BrushSwoopPainter(color: ShukColors.gold),
         ),
       ],
     );

@@ -213,7 +213,7 @@ class _CuteOwlPainter extends CustomPainter {
   }
 
   void _paintFeet(Canvas canvas, Offset center, double w, double h) {
-    final footPaint = Paint()..color = ShukColors.orange;
+    final footPaint = Paint()..color = ShukColors.gold;
     final footY = center.dy + h * 0.35;
 
     // Left foot
@@ -247,15 +247,7 @@ class _CuteOwlPainter extends CustomPainter {
       height: h * 0.68,
     );
 
-    final bodyPaint = Paint()
-      ..shader = const LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [
-          Color(0xFFF9F7F2),
-          Color(0xFFEDE7DC),
-        ],
-      ).createShader(bodyRect);
+    final bodyPaint = Paint()..color = const Color(0xFFF9F7F2);
 
     canvas.drawOval(bodyRect, bodyPaint);
 
@@ -275,13 +267,7 @@ class _CuteOwlPainter extends CustomPainter {
       height: h * 0.44,
     );
 
-    final bellyPaint = Paint()
-      ..shader = const RadialGradient(
-        colors: [
-          Color(0xFFFFFFFF),
-          Color(0xFFFFF7ED),
-        ],
-      ).createShader(bellyRect);
+    final bellyPaint = Paint()..color = const Color(0xFFFFFFFF);
 
     canvas.drawOval(bellyRect, bellyPaint);
 
@@ -290,7 +276,7 @@ class _CuteOwlPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.2
       ..strokeCap = StrokeCap.round
-      ..color = ShukColors.orange.withValues(alpha: 0.35);
+      ..color = ShukColors.gold.withValues(alpha: 0.35);
 
     final rowY1 = center.dy + h * 0.12;
     _drawFeatherArc(canvas, center.dx - w * 0.08, rowY1, w * 0.07, featherPaint);
@@ -316,7 +302,7 @@ class _CuteOwlPainter extends CustomPainter {
 
   void _paintEarTufts(Canvas canvas, Offset center, double w, double h) {
     final tuftPaint = Paint()..color = const Color(0xFFF2ECE0);
-    final tuftTipPaint = Paint()..color = ShukColors.orange;
+    final tuftTipPaint = Paint()..color = ShukColors.gold;
 
     final headTopY = center.dy - h * 0.22;
 
@@ -385,15 +371,7 @@ class _CuteOwlPainter extends CustomPainter {
     canvas.clipRRect(RRect.fromRectAndRadius(eyeRect, Radius.circular(radius)));
 
     // Deep obsidian iris with amber gradient ring
-    final irisPaint = Paint()
-      ..shader = const RadialGradient(
-        colors: [
-          Color(0xFF1B1B1B),
-          Color(0xFF2A2A2A),
-          Color(0xFFFC6E20),
-        ],
-        stops: [0.0, 0.75, 1.0],
-      ).createShader(eyeRect);
+    final irisPaint = Paint()..color = const Color(0xFF1B1B1B);
     canvas.drawCircle(eyeCenter, radius, irisPaint);
 
     // Sparkling specular lights (Disney/Pixar style catch-lights)
@@ -472,19 +450,7 @@ class _CuteOwlPainter extends CustomPainter {
       ..lineTo(center.dx, beakY + h * 0.065)
       ..close();
 
-    final beakPaint = Paint()
-      ..shader = const LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [
-          Color(0xFFFF8533),
-          ShukColors.orange,
-        ],
-      ).createShader(Rect.fromCenter(
-        center: Offset(center.dx, beakY + h * 0.02),
-        width: w * 0.12,
-        height: h * 0.08,
-      ));
+    final beakPaint = Paint()..color = ShukColors.gold;
 
     canvas.drawPath(beakPath, beakPaint);
 
@@ -507,7 +473,7 @@ class _CuteOwlPainter extends CustomPainter {
       height: h * 0.09,
     );
 
-    final scarfPaint = Paint()..color = ShukColors.orange;
+    final scarfPaint = Paint()..color = ShukColors.gold;
     canvas.drawRRect(
       RRect.fromRectAndRadius(scarfRect, Radius.circular(w * 0.04)),
       scarfPaint,
@@ -592,7 +558,7 @@ class _CuteOwlPainter extends CustomPainter {
         canvas.drawPath(wavingWing, wingEdge);
 
         // Friendly wave sparkle near hand
-        final starPaint = Paint()..color = ShukColors.orange;
+        final starPaint = Paint()..color = ShukColors.gold;
         _drawFourPointStar(canvas, Offset(w * 0.22, -h * 0.25), w * 0.05, starPaint);
 
         canvas.restore();
@@ -677,7 +643,7 @@ class _CuteOwlPainter extends CustomPainter {
           RRect.fromRectAndRadius(phoneRect, Radius.circular(w * 0.02)),
           phonePaint,
         );
-        final screenPaint = Paint()..color = ShukColors.orange;
+        final screenPaint = Paint()..color = ShukColors.gold;
         canvas.drawRRect(
           RRect.fromRectAndRadius(
             Rect.fromCenter(
@@ -745,7 +711,7 @@ class _CuteOwlPainter extends CustomPainter {
       canvas.drawPath(headBandPath, headBandPaint);
 
       // Left and right orange ear-cushions
-      final earCupPaint = Paint()..color = ShukColors.orange;
+      final earCupPaint = Paint()..color = ShukColors.gold;
       canvas.drawRRect(
         RRect.fromRectAndRadius(
           Rect.fromCenter(
@@ -817,7 +783,7 @@ class _CuteOwlPainter extends CustomPainter {
         ..lineTo(friendCenter.dx + friendW * 0.05, friendCenter.dy)
         ..lineTo(friendCenter.dx, friendCenter.dy + friendH * 0.08)
         ..close();
-      canvas.drawPath(babyBeak, Paint()..color = ShukColors.orange);
+      canvas.drawPath(babyBeak, Paint()..color = ShukColors.gold);
     }
   }
 
@@ -828,7 +794,7 @@ class _CuteOwlPainter extends CustomPainter {
     if (type == CuteOwlType.welcome) {
       // Warm floating greeting heart / star
       final starBob = gestureProgress * 4.0;
-      final starPaint = Paint()..color = ShukColors.orange;
+      final starPaint = Paint()..color = ShukColors.gold;
       _drawHeart(
         canvas,
         Offset(center.dx + w * 0.34, center.dy - h * 0.28 + starBob),
@@ -853,12 +819,12 @@ class _CuteOwlPainter extends CustomPainter {
         canvas,
         Offset(center.dx, center.dy - h * 0.32 + heartBob),
         w * 0.13,
-        Paint()..color = ShukColors.orange,
+        Paint()..color = ShukColors.gold,
       );
 
       // Connection dots & lines
       final linePaint = Paint()
-        ..color = ShukColors.orange.withValues(alpha: 0.4)
+        ..color = ShukColors.gold.withValues(alpha: 0.4)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2.0;
 
@@ -902,7 +868,7 @@ class _CuteOwlPainter extends CustomPainter {
       );
 
       // Orange bubble fill
-      canvas.drawRRect(bubbleRect, Paint()..color = ShukColors.orange);
+      canvas.drawRRect(bubbleRect, Paint()..color = ShukColors.gold);
 
       // Three animated dots inside bubble
       final dotPaint = Paint()..color = Colors.white;
@@ -917,7 +883,7 @@ class _CuteOwlPainter extends CustomPainter {
         ..lineTo(dotCenter.dx - w * 0.02, dotCenter.dy + h * 0.12)
         ..lineTo(dotCenter.dx, dotCenter.dy + h * 0.08)
         ..close();
-      canvas.drawPath(tail, Paint()..color = ShukColors.orange);
+      canvas.drawPath(tail, Paint()..color = ShukColors.gold);
 
       // Left mini heart bubble
       _drawHeart(
@@ -936,7 +902,7 @@ class _CuteOwlPainter extends CustomPainter {
         ..lineTo(megaPivot.dx + w * 0.14, megaPivot.dy + h * 0.10)
         ..close();
 
-      canvas.drawPath(hornPath, Paint()..color = ShukColors.orange);
+      canvas.drawPath(hornPath, Paint()..color = ShukColors.gold);
 
       // Megaphone bell ring
       final bellRect = Rect.fromCenter(
@@ -949,7 +915,7 @@ class _CuteOwlPainter extends CustomPainter {
       // Soundwaves pulsing from megaphone
       final waveBob = (gestureProgress + 1.0) * 0.5; // 0.0 to 1.0
       final wavePaint = Paint()
-        ..color = ShukColors.orange.withValues(alpha: 0.8 - waveBob * 0.5)
+        ..color = ShukColors.gold.withValues(alpha: 0.8 - waveBob * 0.5)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2.8
         ..strokeCap = StrokeCap.round;
@@ -978,14 +944,14 @@ class _CuteOwlPainter extends CustomPainter {
         canvas,
         Offset(center.dx - w * 0.30, center.dy - h * 0.26 + gestureProgress * 4),
         w * 0.055,
-        Paint()..color = ShukColors.orange,
+        Paint()..color = ShukColors.gold,
       );
 
       // Celebration confetti dots
       canvas.drawCircle(
         Offset(center.dx + w * 0.24, center.dy - h * 0.32),
         w * 0.016,
-        Paint()..color = ShukColors.orange,
+        Paint()..color = ShukColors.gold,
       );
       canvas.drawCircle(
         Offset(center.dx - w * 0.20, center.dy - h * 0.30),

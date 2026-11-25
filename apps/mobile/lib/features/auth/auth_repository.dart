@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../core/api_client.dart';
+import '../../core/token_store.dart';
 import 'biometric_auth.dart';
 import 'session.dart';
 
@@ -133,7 +134,17 @@ class AuthRepository {
   }
 
   Future<bool> hasSession() async {
-    return await _storage.read(key: _kAccessToken) != null;
+    final token = await _storage.read(key: _kAccessToken);
+    if (token == null) return false;
+    final remaining = TokenStore.secondsUntilExpiry(token);
+    if (remaining != null && remaining <= 0) {
+      final refresh = await _storage.read(key: _kRefreshToken);
+      if (refresh == null) {
+        await _storage.deleteAll();
+        return false;
+      }
+    }
+    return true;
   }
 
   /// Rebuilds the session from disk on cold start.

@@ -37,6 +37,13 @@ export class VerifyEmailDto {
   @Length(6, 6)
   otp?: string;
 
+  /** Accepted alias for `otp` — the public docs have always called it `code`. */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @Length(6, 6)
+  code?: string;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()

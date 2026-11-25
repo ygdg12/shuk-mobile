@@ -156,7 +156,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                         const SizedBox(height: 14),
                         Text(
                           post['title'] as String? ?? '',
-                          style: const TextStyle(
+                          style:       TextStyle(
                             fontSize: 23,
                             fontWeight: FontWeight.w800,
                             letterSpacing: -0.45,
@@ -174,7 +174,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                           const SizedBox(height: 12),
                           SelectableText(
                             post['body'] as String,
-                            style: const TextStyle(
+                            style:       TextStyle(
                               fontSize: 15.5,
                               height: 1.62,
                               color: ShukColors.ink,
@@ -202,7 +202,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                             color: ShukColors.brandSoft,
                             borderRadius: BorderRadius.circular(9),
                           ),
-                          child: const Icon(
+                          child:       Icon(
                             Icons.mode_comment_outlined,
                             size: 16,
                             color: ShukColors.brand,
@@ -227,7 +227,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                             ),
                             child: Text(
                               '${_countAll(_comments)}',
-                              style: const TextStyle(
+                              style:       TextStyle(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w700,
                                 color: ShukColors.inkMuted,
@@ -314,7 +314,7 @@ class _PostHeader extends StatelessWidget {
                         author == null ? 'unknown' : 'u/$author',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style:       TextStyle(
                           fontSize: 14.5,
                           fontWeight: FontWeight.w700,
                           color: ShukColors.ink,
@@ -361,7 +361,7 @@ class _CommentCountChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(
+                Icon(
             Icons.mode_comment_outlined,
             size: 14,
             color: ShukColors.inkMuted,
@@ -369,7 +369,7 @@ class _CommentCountChip extends StatelessWidget {
           const SizedBox(width: 5),
           Text(
             compactCount(count),
-            style: const TextStyle(
+            style:       TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w700,
               color: ShukColors.ink,
@@ -386,7 +386,7 @@ class _InlineLinkHint extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        const Icon(Icons.link_rounded, size: 15, color: ShukColors.brand),
+              Icon(Icons.link_rounded, size: 15, color: ShukColors.brand),
         const SizedBox(width: 6),
         Text(
           'Shared link',
@@ -435,7 +435,7 @@ class _LinkPreview extends StatelessWidget {
                   color: ShukColors.brandSoft,
                   borderRadius: BorderRadius.circular(9),
                 ),
-                child: const Icon(
+                child:       Icon(
                   Icons.link_rounded,
                   size: 18,
                   color: ShukColors.brand,
@@ -450,7 +450,7 @@ class _LinkPreview extends StatelessWidget {
                       host,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style:       TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
                         color: ShukColors.ink,
@@ -461,7 +461,7 @@ class _LinkPreview extends StatelessWidget {
                       url,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style:       TextStyle(
                         fontSize: 12.5,
                         color: ShukColors.inkMuted,
                       ),
@@ -469,7 +469,7 @@ class _LinkPreview extends StatelessWidget {
                   ],
                 ),
               ),
-              const Icon(
+                    Icon(
                 Icons.open_in_new_rounded,
                 size: 16,
                 color: ShukColors.inkFaint,
@@ -506,7 +506,7 @@ class _MediaStrip extends StatelessWidget {
                       height: 140,
                       color: ShukColors.field,
                       alignment: Alignment.center,
-                      child: const Icon(
+                      child:       Icon(
                         Icons.broken_image_outlined,
                         color: ShukColors.inkFaint,
                       ),
@@ -562,7 +562,7 @@ class _PollCard extends StatelessWidget {
                               o['text'] as String? ?? '',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style:       TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
                                 color: ShukColors.ink,
@@ -571,7 +571,7 @@ class _PollCard extends StatelessWidget {
                           ),
                           Text(
                             compactCount(count),
-                            style: const TextStyle(
+                            style:       TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
                               color: ShukColors.inkMuted,
@@ -614,7 +614,7 @@ class _CommentComposer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(
+      decoration:       BoxDecoration(
         color: Colors.white,
         border: Border(top: BorderSide(color: ShukColors.line)),
       ),
@@ -650,15 +650,15 @@ class _CommentComposer extends StatelessWidget {
                     ),
                     border: OutlineInputBorder(
                       borderRadius: ShukRadius.pill,
-                      borderSide: const BorderSide(color: ShukColors.line),
+                      borderSide:       BorderSide(color: ShukColors.line),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: ShukRadius.pill,
-                      borderSide: const BorderSide(color: ShukColors.line),
+                      borderSide:       BorderSide(color: ShukColors.line),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: ShukRadius.pill,
-                      borderSide: const BorderSide(
+                      borderSide:       BorderSide(
                         color: ShukColors.brand,
                         width: 1.5,
                       ),
@@ -763,7 +763,7 @@ class _CommentNode {
                               'u/$author',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style:       TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
                                 color: ShukColors.ink,
@@ -771,7 +771,7 @@ class _CommentNode {
                             ),
                           ),
                         ),
-                        const Text(
+                              Text(
                           ' · ',
                           style: TextStyle(
                             fontSize: 13,
@@ -781,7 +781,7 @@ class _CommentNode {
                       ],
                       Text(
                         byline,
-                        style: const TextStyle(
+                        style:       TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                           color: ShukColors.inkFaint,

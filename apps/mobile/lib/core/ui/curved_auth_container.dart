@@ -141,17 +141,8 @@ class CurvedAuthContainer extends StatelessWidget {
                         child: ClipPath(
                           clipper: const OrganicWaveClipper(),
                           child: Container(
-                            decoration: const BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [
-                                  ShukColors.charcoal,
-                                  ShukColors.dark,
-                                  ShukColors.dark,
-                                ],
-                                stops: [0.0, 0.2, 1.0],
-                              ),
+                            decoration:       BoxDecoration(
+                              color: ShukColors.dark,
                             ),
                             child: Padding(
                               padding: const EdgeInsets.fromLTRB(28, 48, 28, 24),

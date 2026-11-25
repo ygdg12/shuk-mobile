@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -69,6 +70,11 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       });
     } catch (e) {
       if (!mounted) return;
+      if (e is DioException && e.response?.statusCode == 401) {
+        await ref.read(sessionProvider.notifier).signOut();
+        if (mounted) context.go('/login');
+        return;
+      }
       setState(
         () => _loadError = describeError(
           e,
@@ -209,13 +215,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     return _bannerPlaceholder();
   }
 
-  Widget _bannerPlaceholder() => const DecoratedBox(
+  Widget _bannerPlaceholder() =>       DecoratedBox(
     decoration: BoxDecoration(
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [ShukColors.brand, ShukColors.brandDark],
-      ),
+      color: ShukColors.brand,
     ),
     child: Center(
       child: Text(
@@ -287,11 +289,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                   height: 60,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [Color(0x00000000), Color(0x66000000)],
-                      ),
+                      color: Color(0x22000000),
                     ),
                   ),
                 ),
@@ -365,12 +363,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             children: [
               Container(
                 padding: const EdgeInsets.all(3),
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [ShukColors.brand, ShukColors.brandDark],
-                  ),
+                decoration:       BoxDecoration(
+                  color: ShukColors.brand,
                   shape: BoxShape.circle,
                 ),
                 child: Container(
@@ -400,7 +394,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                          Text(
                       'Your avatar',
                       style: TextStyle(
                         fontSize: 14.5,
@@ -413,7 +407,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                       bytes == null
                           ? 'Choose a photo from your library.'
                           : 'New photo ready to save.',
-                      style: const TextStyle(
+                      style:       TextStyle(
                         fontSize: 12,
                         height: 1.4,
                         color: ShukColors.inkMuted,
@@ -474,7 +468,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
               color: ShukColors.brand.withValues(alpha: 0.14),
             ),
           ),
-          child: const Row(
+          child:       Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Icon(
@@ -555,7 +549,7 @@ class _SectionTitle extends StatelessWidget {
               const SizedBox(height: 2),
               Text(
                 subtitle,
-                style: const TextStyle(
+                style:       TextStyle(
                   fontSize: 12,
                   height: 1.4,
                   color: ShukColors.inkMuted,

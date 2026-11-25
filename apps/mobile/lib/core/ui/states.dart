@@ -29,7 +29,7 @@ class EmptyState extends StatelessWidget {
               width: 68,
               height: 68,
               alignment: Alignment.center,
-              decoration: const BoxDecoration(
+              decoration:       BoxDecoration(
                 color: ShukColors.brandSoft,
                 shape: BoxShape.circle,
               ),
@@ -80,7 +80,7 @@ class ErrorView extends StatelessWidget {
                 color: Color(0xFFFEF2F2),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
+              child:       Icon(
                 Icons.cloud_off_rounded,
                 size: 30,
                 color: ShukColors.negative,
@@ -135,7 +135,7 @@ class FormErrorBanner extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(
+                Icon(
             Icons.error_outline_rounded,
             size: 19,
             color: ShukColors.negative,

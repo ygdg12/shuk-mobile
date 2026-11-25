@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shuk_mobile/core/theme.dart';
+import 'package:shuk_mobile/core/ui/shuk_logo.dart';
 import 'package:shuk_mobile/features/auth/auth_repository.dart';
 import 'package:shuk_mobile/features/auth/screens/login_screen.dart';
 import 'package:shuk_mobile/features/auth/session.dart';
@@ -90,6 +91,7 @@ void main() {
   ) async {
     await _pumpLogin(tester, _FakeAuthRepository());
 
+    expect(find.byType(ShukLogo), findsOneWidget);
     expect(find.text('Welcome Back'), findsOneWidget);
     expect(find.text('Sign in to continue'), findsOneWidget);
     expect(find.text('Username or Email'), findsOneWidget);

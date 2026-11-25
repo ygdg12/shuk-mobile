@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -18,28 +19,30 @@ class ShukNavItem {
   final String label;
 }
 
-  /// Exact Image 4 animated bottom navigation bar:
-  /// - Floating rounded bar with smooth curved notch/well cutout
-  /// - Elevated circular bubble indicator that slides smoothly between tabs
-  /// - Spring/elastic transition physics
-  /// - Active label highlighting and micro-bounce
-  class ShukCurvedNavBar extends StatefulWidget {
-    const ShukCurvedNavBar({
-      super.key,
-      required this.currentIndex,
-      required this.onTap,
-      required this.items,
-      this.backgroundColor = Colors.transparent,
-      this.activeColor = ShukColors.orange,
-      this.inactiveColor = const Color(0xFF8E8E93),
-    });
+/// Exact Image 4 animated bottom navigation bar:
+/// - Floating rounded bar with smooth curved notch/well cutout
+/// - Elevated circular bubble indicator that slides smoothly between tabs
+/// - Spring/elastic transition physics
+/// - Active label highlighting and micro-bounce
+class ShukCurvedNavBar extends StatefulWidget {
+  const ShukCurvedNavBar({
+    super.key,
+    required this.currentIndex,
+    required this.onTap,
+    required this.items,
+    this.backgroundColor = Colors.transparent,
+    this.activeColor,
+    this.inactiveColor = const Color(0xFF8E8E93),
+  });
 
-    final int currentIndex;
-    final ValueChanged<int> onTap;
-    final List<ShukNavItem> items;
-    final Color backgroundColor;
-    final Color activeColor;
-    final Color inactiveColor;
+  final int currentIndex;
+  final ValueChanged<int> onTap;
+  final List<ShukNavItem> items;
+  final Color backgroundColor;
+  final Color? activeColor;
+  final Color inactiveColor;
+
+  Color get resolvedActiveColor => activeColor ?? ShukColors.brand;
 
   @override
   State<ShukCurvedNavBar> createState() => _ShukCurvedNavBarState();
@@ -61,15 +64,16 @@ class _ShukCurvedNavBarState extends State<ShukCurvedNavBar>
       duration: const Duration(milliseconds: 380),
     );
 
-    _slideAnimation = Tween<double>(
-      begin: widget.currentIndex.toDouble(),
-      end: widget.currentIndex.toDouble(),
-    ).animate(
-      CurvedAnimation(
-        parent: _slideController,
-        curve: Curves.fastOutSlowIn,
-      ),
-    );
+    _slideAnimation =
+        Tween<double>(
+          begin: widget.currentIndex.toDouble(),
+          end: widget.currentIndex.toDouble(),
+        ).animate(
+          CurvedAnimation(
+            parent: _slideController,
+            curve: Curves.fastOutSlowIn,
+          ),
+        );
 
     _bounceController = AnimationController(
       vsync: this,
@@ -78,18 +82,24 @@ class _ShukCurvedNavBarState extends State<ShukCurvedNavBar>
 
     _bounceAnimation = TweenSequence<double>([
       TweenSequenceItem(
-        tween: Tween<double>(begin: 1.0, end: 0.82)
-            .chain(CurveTween(curve: Curves.easeIn)),
+        tween: Tween<double>(
+          begin: 1.0,
+          end: 0.82,
+        ).chain(CurveTween(curve: Curves.easeIn)),
         weight: 35,
       ),
       TweenSequenceItem(
-        tween: Tween<double>(begin: 0.82, end: 1.12)
-            .chain(CurveTween(curve: Curves.easeOutBack)),
+        tween: Tween<double>(
+          begin: 0.82,
+          end: 1.12,
+        ).chain(CurveTween(curve: Curves.easeOutBack)),
         weight: 40,
       ),
       TweenSequenceItem(
-        tween: Tween<double>(begin: 1.12, end: 1.0)
-            .chain(CurveTween(curve: Curves.easeInOut)),
+        tween: Tween<double>(
+          begin: 1.12,
+          end: 1.0,
+        ).chain(CurveTween(curve: Curves.easeInOut)),
         weight: 25,
       ),
     ]).animate(_bounceController);
@@ -99,15 +109,16 @@ class _ShukCurvedNavBarState extends State<ShukCurvedNavBar>
   void didUpdateWidget(covariant ShukCurvedNavBar oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.currentIndex != widget.currentIndex) {
-      _slideAnimation = Tween<double>(
-        begin: _slideAnimation.value,
-        end: widget.currentIndex.toDouble(),
-      ).animate(
-        CurvedAnimation(
-          parent: _slideController,
-          curve: Curves.easeOutCubic,
-        ),
-      );
+      _slideAnimation =
+          Tween<double>(
+            begin: _slideAnimation.value,
+            end: widget.currentIndex.toDouble(),
+          ).animate(
+            CurvedAnimation(
+              parent: _slideController,
+              curve: Curves.easeOutCubic,
+            ),
+          );
 
       _slideController.forward(from: 0.0);
       _bounceController.forward(from: 0.0);
@@ -138,6 +149,7 @@ class _ShukCurvedNavBarState extends State<ShukCurvedNavBar>
       padding: EdgeInsets.fromLTRB(16, 0, 16, math.max(bottomPadding, 10)),
       child: LayoutBuilder(
         builder: (context, constraints) {
+          final isDark = Theme.of(context).brightness == Brightness.dark;
           final barWidth = constraints.maxWidth;
           final itemCount = widget.items.length;
           final itemWidth = barWidth / itemCount;
@@ -165,10 +177,14 @@ class _ShukCurvedNavBarState extends State<ShukCurvedNavBar>
                           filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
                           child: Container(
                             decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.6),
+                              color: isDark
+                                  ? const Color(0xFF29272B).withValues(alpha: 0.85)
+                                  : Colors.white.withValues(alpha: 0.82),
                               border: Border(
                                 top: BorderSide(
-                                  color: Colors.white.withValues(alpha: 0.4),
+                                  color: isDark
+                                      ? Colors.white.withValues(alpha: 0.08)
+                                      : Colors.white.withValues(alpha: 0.4),
                                   width: 1,
                                 ),
                               ),
@@ -177,7 +193,10 @@ class _ShukCurvedNavBarState extends State<ShukCurvedNavBar>
                               painter: _CurvedBarPainter(
                                 activeCenter: activeCenter,
                                 backgroundColor: Colors.transparent,
-                                shadowColor: Colors.black.withValues(alpha: 0.05),
+                                shadowColor: Colors.black.withValues(
+                                  alpha: isDark ? 0.2 : 0.05,
+                                ),
+                                isDark: isDark,
                               ),
                               child: const SizedBox.expand(),
                             ),
@@ -190,7 +209,10 @@ class _ShukCurvedNavBarState extends State<ShukCurvedNavBar>
 
                 // 2. Sliding Elevated Floating Circular Bubble (Image 4 Active Indicator)
                 AnimatedBuilder(
-                  animation: Listenable.merge([_slideAnimation, _bounceAnimation]),
+                  animation: Listenable.merge([
+                    _slideAnimation,
+                    _bounceAnimation,
+                  ]),
                   builder: (context, _) {
                     final activeCenter =
                         (_slideAnimation.value + 0.5) * itemWidth;
@@ -206,17 +228,12 @@ class _ShukCurvedNavBarState extends State<ShukCurvedNavBar>
                           height: bubbleSize,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            gradient: const LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [
-                                ShukColors.orange,
-                                ShukColors.brandDark,
-                              ],
-                            ),
+                            color: widget.resolvedActiveColor,
                             boxShadow: [
                               BoxShadow(
-                                color: ShukColors.orange.withValues(alpha: 0.42),
+                                color: widget.resolvedActiveColor.withValues(
+                                  alpha: 0.42,
+                                ),
                                 blurRadius: 16,
                                 offset: const Offset(0, 6),
                               ),
@@ -275,7 +292,7 @@ class _ShukCurvedNavBarState extends State<ShukCurvedNavBar>
                                       ? FontWeight.w700
                                       : FontWeight.w500,
                                   color: isSelected
-                                      ? widget.activeColor
+                                      ? widget.resolvedActiveColor
                                       : widget.inactiveColor,
                                   letterSpacing: -0.2,
                                 ),
@@ -315,8 +332,14 @@ class _CurvedBarClipper extends CustomClipper<Path> {
     path.moveTo(0, radius);
     path.quadraticBezierTo(0, 0, radius, 0);
 
-    final cutoutLeft = (activeCenter - cutoutRadius - 12).clamp(radius, w - radius);
-    final cutoutRight = (activeCenter + cutoutRadius + 12).clamp(radius, w - radius);
+    final cutoutLeft = (activeCenter - cutoutRadius - 12).clamp(
+      radius,
+      w - radius,
+    );
+    final cutoutRight = (activeCenter + cutoutRadius + 12).clamp(
+      radius,
+      w - radius,
+    );
 
     path.lineTo(cutoutLeft, 0);
 
@@ -358,11 +381,13 @@ class _CurvedBarPainter extends CustomPainter {
     required this.activeCenter,
     required this.backgroundColor,
     required this.shadowColor,
+    this.isDark = false,
   });
 
   final double activeCenter;
   final Color backgroundColor;
   final Color shadowColor;
+  final bool isDark;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -380,7 +405,9 @@ class _CurvedBarPainter extends CustomPainter {
       ..style = PaintingStyle.fill;
 
     final borderPaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.6)
+      ..color = isDark
+          ? Colors.white.withValues(alpha: 0.1)
+          : Colors.white.withValues(alpha: 0.6)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.0;
 
@@ -392,8 +419,14 @@ class _CurvedBarPainter extends CustomPainter {
     path.quadraticBezierTo(0, 0, radius, 0);
 
     // Left line to start of cutout
-    final cutoutLeft = (activeCenter - cutoutRadius - 12).clamp(radius, w - radius);
-    final cutoutRight = (activeCenter + cutoutRadius + 12).clamp(radius, w - radius);
+    final cutoutLeft = (activeCenter - cutoutRadius - 12).clamp(
+      radius,
+      w - radius,
+    );
+    final cutoutRight = (activeCenter + cutoutRadius + 12).clamp(
+      radius,
+      w - radius,
+    );
 
     path.lineTo(cutoutLeft, 0);
 

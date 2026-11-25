@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -122,7 +122,7 @@ class _ChatThreadViewState extends ConsumerState<ChatThreadView> {
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                 child: Row(
                   children: [
-                    const Icon(
+                          Icon(
                       Icons.error_outline_rounded,
                       size: 17,
                       color: ShukColors.negative,
@@ -131,7 +131,7 @@ class _ChatThreadViewState extends ConsumerState<ChatThreadView> {
                     Expanded(
                       child: Text(
                         state.sendError!,
-                        style: const TextStyle(
+                        style:       TextStyle(
                           fontSize: 13,
                           color: ShukColors.negative,
                         ),
@@ -264,7 +264,7 @@ class _ChatThreadViewState extends ConsumerState<ChatThreadView> {
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
         decoration: BoxDecoration(
           color: ShukColors.surface,
-          border: const Border(top: BorderSide(color: ShukColors.line)),
+          border:       Border(top: BorderSide(color: ShukColors.line)),
           boxShadow: [
             BoxShadow(
               color: ShukColors.dark.withValues(alpha: 0.04),
@@ -286,7 +286,7 @@ class _ChatThreadViewState extends ConsumerState<ChatThreadView> {
                 onSubmitted: (_) => _send(),
                 onChanged: (_) =>
                     ref.read(chatProvider(widget.target).notifier).notifyTyping(),
-                decoration: const InputDecoration(
+                decoration:       InputDecoration(
                   hintText: 'Message…',
                   isDense: true,
                   filled: true,
@@ -384,7 +384,7 @@ class _TypingRow extends StatelessWidget {
               const SizedBox(width: 8),
               Text(
                 '$who is typing…',
-                style: const TextStyle(
+                style:       TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                   color: ShukColors.brandDark,
@@ -435,7 +435,7 @@ class _PulsingDotState extends State<_PulsingDot>
               padding: const EdgeInsets.symmetric(horizontal: 1),
               child: Opacity(
                 opacity: 0.25 + opacity * 0.75,
-                child: const CircleAvatar(radius: 2, backgroundColor: ShukColors.inkMuted),
+                child:       CircleAvatar(radius: 2, backgroundColor: ShukColors.inkMuted),
               ),
             );
           }),
@@ -492,7 +492,7 @@ class _Bubble extends StatelessWidget {
                   ),
                   child: Text(
                     display.characters.first.toUpperCase(),
-                    style: const TextStyle(
+                    style:       TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.w800,
                       color: ShukColors.brandDark,
@@ -502,7 +502,7 @@ class _Bubble extends StatelessWidget {
                 const SizedBox(width: 6),
                 Text(
                   display,
-                  style: const TextStyle(
+                  style:       TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w700,
                     color: ShukColors.inkMuted,
@@ -522,14 +522,7 @@ class _Bubble extends StatelessWidget {
           maxWidth: MediaQuery.sizeOf(context).width * 0.78,
         ),
         decoration: BoxDecoration(
-          gradient: mine
-              ? const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [ShukColors.brand, ShukColors.brandDark],
-                )
-              : null,
-          color: mine ? null : ShukColors.surface,
+          color: mine ? ShukColors.brand : ShukColors.surface,
           borderRadius: BorderRadius.only(
             topLeft: const Radius.circular(18),
             topRight: const Radius.circular(18),
@@ -569,7 +562,7 @@ class _Bubble extends StatelessWidget {
           ),
           child: Text(
             _caption(),
-            style: const TextStyle(
+            style:       TextStyle(
               fontSize: 11,
               color: ShukColors.inkFaint,
               fontWeight: FontWeight.w500,

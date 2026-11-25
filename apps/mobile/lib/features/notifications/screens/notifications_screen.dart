@@ -11,15 +11,31 @@ import '../../../core/ui/shuk_skeleton.dart';
 import '../../../core/ui/states.dart';
 import '../notifications_repository.dart';
 
-class NotificationsScreen extends ConsumerStatefulWidget {
+class NotificationsScreen extends StatelessWidget {
   const NotificationsScreen({super.key});
 
   @override
-  ConsumerState<NotificationsScreen> createState() =>
-      _NotificationsScreenState();
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        leading: const ShukBackButton(),
+        title: const Text('Notifications'),
+      ),
+      body: const NotificationsView(),
+    );
+  }
 }
 
-class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
+/// The notification list without a page shell, so the inbox can host it as a
+/// tab and the standalone screen can keep its own back button.
+class NotificationsView extends ConsumerStatefulWidget {
+  const NotificationsView({super.key});
+
+  @override
+  ConsumerState<NotificationsView> createState() => _NotificationsViewState();
+}
+
+class _NotificationsViewState extends ConsumerState<NotificationsView> {
   List<Map<String, dynamic>> _items = [];
   bool _loading = true;
   String? _error;
@@ -53,15 +69,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   int get _unreadCount => _items.where((n) => n['readAt'] == null).length;
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        leading: const ShukBackButton(),
-        title: const Text('Notifications'),
-      ),
-      body: _body(),
-    );
-  }
+  Widget build(BuildContext context) => _body();
 
   Widget _body() {
     if (_loading && _items.isEmpty) {
@@ -303,7 +311,7 @@ class _NotificationTile extends StatelessWidget {
                               'u/${view.actor}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style:       TextStyle(
                                 fontSize: 13.5,
                                 height: 1.35,
                                 fontWeight: FontWeight.w800,
@@ -334,7 +342,7 @@ class _NotificationTile extends StatelessWidget {
                             width: 8,
                             height: 8,
                             margin: const EdgeInsets.only(top: 4),
-                            decoration: const BoxDecoration(
+                            decoration:       BoxDecoration(
                               color: ShukColors.brand,
                               shape: BoxShape.circle,
                             ),
@@ -348,7 +356,7 @@ class _NotificationTile extends StatelessWidget {
                         view.body!,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style:       TextStyle(
                           fontSize: 13,
                           height: 1.42,
                           color: ShukColors.inkMuted,
@@ -366,7 +374,7 @@ class _NotificationTile extends StatelessWidget {
                         const SizedBox(width: 4),
                         Text(
                           createdAt.isEmpty ? 'Just now' : '$createdAt ago',
-                          style: const TextStyle(
+                          style:       TextStyle(
                             fontSize: 11.5,
                             color: ShukColors.inkFaint,
                             fontWeight: FontWeight.w600,
@@ -374,7 +382,7 @@ class _NotificationTile extends StatelessWidget {
                         ),
                         const Spacer(),
                         if (route != null)
-                          const Icon(
+                                Icon(
                             Icons.chevron_right_rounded,
                             size: 16,
                             color: ShukColors.inkFaint,
@@ -449,14 +457,14 @@ class _NotificationTile extends StatelessWidget {
           body: p['roomName'] as String?,
         );
       case 'dm_message':
-        return const _NotificationView(
+        return       _NotificationView(
           icon: Icons.mail_outline_rounded,
           background: ShukColors.brandSoft,
           foreground: ShukColors.brand,
           title: 'New direct message',
         );
       case 'report_outcome':
-        return const _NotificationView(
+        return       _NotificationView(
           icon: Icons.fact_check_outlined,
           background: Color(0xFFECFDF5),
           foreground: ShukColors.positive,

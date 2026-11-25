@@ -268,7 +268,7 @@ class _CommunityDetailScreenState extends ConsumerState<CommunityDetailScreen> {
                     ),
                     child: Text(
                       '${_posts.length}',
-                      style: const TextStyle(
+                      style:       TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
                         color: ShukColors.inkMuted,
@@ -276,13 +276,13 @@ class _CommunityDetailScreenState extends ConsumerState<CommunityDetailScreen> {
                     ),
                   ),
                 const Spacer(),
-                const Icon(
+                      Icon(
                   Icons.schedule_rounded,
                   size: 14,
                   color: ShukColors.inkFaint,
                 ),
                 const SizedBox(width: 4),
-                const Text(
+                      Text(
                   'Newest',
                   style: TextStyle(
                     fontSize: 11.5,
@@ -352,11 +352,7 @@ class _CommunityHero extends StatelessWidget {
       margin: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(26),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [ShukColors.charcoal, ShukColors.dark],
-        ),
+        color: ShukColors.dark,
         boxShadow: [
           BoxShadow(
             color: ShukColors.dark.withValues(alpha: 0.18),
@@ -380,16 +376,7 @@ class _CommunityHero extends StatelessWidget {
             const Positioned.fill(
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Color(0x66000000),
-                      Color(0xCC1B1B1B),
-                      Color(0xF21B1B1B),
-                    ],
-                    stops: [0, 0.55, 1],
-                  ),
+                  color: Color(0xAA000000),
                 ),
               ),
             )
@@ -457,7 +444,7 @@ class _CommunityHero extends StatelessWidget {
                                     'c/$slug',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
+                                    style:       TextStyle(
                                       fontSize: 10.5,
                                       fontWeight: FontWeight.w800,
                                       letterSpacing: 0.5,
@@ -468,7 +455,7 @@ class _CommunityHero extends StatelessWidget {
                               ),
                               if (isPrivate) ...[
                                 const SizedBox(width: 6),
-                                const Icon(
+                                      Icon(
                                   Icons.lock_outline_rounded,
                                   size: 14,
                                   color: ShukColors.cream,
@@ -651,11 +638,7 @@ class _CommunityIcon extends StatelessWidget {
       height: 54,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [ShukColors.brand, ShukColors.brandDark],
-        ),
+        color: ShukColors.brand,
         borderRadius: BorderRadius.circular(17),
         border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
         boxShadow: [
@@ -757,7 +740,7 @@ class _HeroGhostButton extends StatelessWidget {
               const SizedBox(width: 5),
               Text(
                 label,
-                style: const TextStyle(
+                style:       TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
                   color: ShukColors.cream,
@@ -798,7 +781,7 @@ class _RulesCard extends StatelessWidget {
                   color: ShukColors.brandSoft,
                   borderRadius: BorderRadius.circular(9),
                 ),
-                child: const Icon(
+                child:       Icon(
                   Icons.gavel_rounded,
                   size: 16,
                   color: ShukColors.brand,
@@ -812,7 +795,7 @@ class _RulesCard extends StatelessWidget {
               const Spacer(),
               Text(
                 '${rules.length}',
-                style: const TextStyle(
+                style:       TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
                   color: ShukColors.inkFaint,
@@ -841,7 +824,7 @@ class _RulesCard extends StatelessWidget {
                     ),
                     child: Text(
                       '${entry.$1 + 1}',
-                      style: const TextStyle(
+                      style:       TextStyle(
                         fontSize: 10.5,
                         fontWeight: FontWeight.w800,
                         color: ShukColors.inkMuted,
@@ -855,7 +838,7 @@ class _RulesCard extends StatelessWidget {
                       children: [
                         Text(
                           entry.$2['title'] as String? ?? '',
-                          style: const TextStyle(
+                          style:       TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
                             color: ShukColors.ink,
@@ -867,7 +850,7 @@ class _RulesCard extends StatelessWidget {
                           const SizedBox(height: 2),
                           Text(
                             entry.$2['body'] as String,
-                            style: const TextStyle(
+                            style:       TextStyle(
                               fontSize: 13.5,
                               height: 1.45,
                               color: ShukColors.inkMuted,

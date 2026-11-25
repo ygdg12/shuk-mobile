@@ -210,7 +210,7 @@ class _CommunitiesScreenState extends ConsumerState<CommunitiesScreen> {
                   color: ShukColors.brandSoft,
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: const Icon(
+                child:       Icon(
                   Icons.groups_rounded,
                   color: ShukColors.brand,
                   size: 22,
@@ -350,7 +350,7 @@ class _SearchPill extends StatelessWidget {
           ),
           child: Row(
             children: [
-              const Icon(
+                    Icon(
                 Icons.search_rounded,
                 size: 18,
                 color: ShukColors.cream,
@@ -366,7 +366,7 @@ class _SearchPill extends StatelessWidget {
                   ),
                 ),
               ),
-              const Icon(
+                    Icon(
                 Icons.arrow_forward_rounded,
                 size: 16,
                 color: ShukColors.cream,
@@ -406,7 +406,7 @@ class _SectionHeader extends StatelessWidget {
               ),
               child: Text(
                 '$count',
-                style: const TextStyle(
+                style:       TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w700,
                   color: ShukColors.inkMuted,
@@ -414,13 +414,13 @@ class _SectionHeader extends StatelessWidget {
               ),
             ),
           const Spacer(),
-          const Icon(
+                Icon(
             Icons.schedule_rounded,
             size: 14,
             color: ShukColors.inkFaint,
           ),
           const SizedBox(width: 4),
-          const Text(
+                Text(
             'Newest',
             style: TextStyle(
               fontSize: 11.5,
@@ -456,7 +456,7 @@ class _CommunityTile extends StatelessWidget {
       color: ShukColors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: ShukRadius.card,
-        side: const BorderSide(color: ShukColors.line),
+        side:       BorderSide(color: ShukColors.line),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -483,7 +483,7 @@ class _CommunityTile extends StatelessWidget {
                             name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style:       TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
                               color: ShukColors.ink,
@@ -493,7 +493,7 @@ class _CommunityTile extends StatelessWidget {
                         ),
                         if (isMember) ...[
                           const SizedBox(width: 6),
-                          const Icon(
+                                Icon(
                             Icons.check_circle_rounded,
                             size: 15,
                             color: ShukColors.positive,
@@ -501,7 +501,7 @@ class _CommunityTile extends StatelessWidget {
                         ],
                         if (isPrivate) ...[
                           const SizedBox(width: 6),
-                          const Icon(
+                                Icon(
                             Icons.lock_outline_rounded,
                             size: 14,
                             color: ShukColors.inkFaint,
@@ -509,7 +509,7 @@ class _CommunityTile extends StatelessWidget {
                         ],
                         if (nsfw) ...[
                           const SizedBox(width: 6),
-                          const Icon(
+                                Icon(
                             Icons.warning_amber_rounded,
                             size: 14,
                             color: ShukColors.warning,
@@ -524,7 +524,7 @@ class _CommunityTile extends StatelessWidget {
                           'c/$slug',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style:       TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w600,
                             color: ShukColors.brand,
@@ -532,7 +532,7 @@ class _CommunityTile extends StatelessWidget {
                         ),
                         if (isMember) ...[
                           const SizedBox(width: 8),
-                          const Text(
+                                Text(
                             '·',
                             style: TextStyle(
                               color: ShukColors.inkFaint,
@@ -540,7 +540,7 @@ class _CommunityTile extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(width: 8),
-                          const Text(
+                                Text(
                             'Member',
                             style: TextStyle(
                               fontSize: 11.5,
@@ -557,7 +557,7 @@ class _CommunityTile extends StatelessWidget {
                         description,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style:       TextStyle(
                           fontSize: 13,
                           height: 1.42,
                           color: ShukColors.inkMuted,
@@ -577,7 +577,7 @@ class _CommunityTile extends StatelessWidget {
                   shape: BoxShape.circle,
                   border: Border.all(color: ShukColors.line),
                 ),
-                child: const Icon(
+                child:       Icon(
                   Icons.chevron_right_rounded,
                   size: 18,
                   color: ShukColors.inkFaint,
@@ -616,11 +616,7 @@ class _CommunityMark extends StatelessWidget {
       height: 52,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [background, Color.lerp(background, foreground, 0.18)!],
-        ),
+        color: background,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: foreground.withValues(alpha: 0.14)),
       ),

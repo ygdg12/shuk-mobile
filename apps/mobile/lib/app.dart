@@ -35,11 +35,13 @@ class _ShukAppState extends ConsumerState<ShukApp> {
     // A push that launched the app from a terminated state. Delayed a tick so
     // the session restore and initial redirect settle first; degrades quietly
     // if the member has signed back out.
-    unawaited(push.initialMessage().then((message) async {
-      if (message == null) return;
-      await Future<void>.delayed(const Duration(milliseconds: 400));
-      _openFromPush(message.data);
-    }));
+    unawaited(
+      push.initialMessage().then((message) async {
+        if (message == null) return;
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+        _openFromPush(message.data);
+      }),
+    );
   }
 
   void _openFromPush(Map<String, dynamic> data) {
@@ -94,14 +96,16 @@ class _ShukAppState extends ConsumerState<ShukApp> {
     // Also keeps the FCM token registered while signed in.
     ref.watch(pushNotificationsProvider);
     final router = ref.watch(routerProvider);
+    final themeName = ref.watch(selectedThemeProvider);
     final themeMode = ref.watch(themeModeProvider);
+    final palette = paletteByName(themeName) ?? appPalettes.first;
     return MaterialApp.router(
       scaffoldMessengerKey: _messengerKey,
       title: 'Shuk',
       debugShowCheckedModeBanner: false,
-      theme: buildTheme(),
-      darkTheme: buildDarkTheme(),
-      themeMode: themeMode,
+      theme: buildTheme(palette.isDark ? palette.withBrightness(Brightness.light) : palette),
+      darkTheme: buildDarkTheme(palette),
+      themeMode: palette.isDark ? ThemeMode.dark : themeMode,
       routerConfig: router,
     );
   }

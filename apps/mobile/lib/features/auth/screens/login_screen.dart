@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/api_error.dart';
 import '../../../core/theme.dart';
+import '../../../core/ui/shuk_logo.dart';
 import '../../../core/ui/states.dart';
 import '../auth_repository.dart';
 import '../biometric_auth.dart';
@@ -15,8 +16,8 @@ import '../session.dart';
 // ───────────────────────────────────────────────────────────────────────────────
 // Neumorphic Login Screen
 //
-// Layout inspired by the reference design, but using the Shuk brand palette:
-//   • Orange #FC6E20, Cream #FFE7D0, Dark #1B1B1B, Charcoal #323232
+// Layout inspired by the reference design, using the Shuk brand palette:
+//   • Lavender #B9A7D5, Ivory #F8F6F2, Charcoal #29272B, Gold #F2B632
 //
 // All original functionality is preserved:
 //   - Auto email/username detection (if identifier contains "@")
@@ -27,14 +28,14 @@ import '../session.dart';
 
 /// Neumorphic color tokens derived from the Shuk palette.
 abstract final class _Neu {
-  static const bg = Color(0xFFF2EDE8); // warm neumorphic base
-  static const lightShadow = Color(0xFFFFFBF7); // highlight edge
-  static const darkShadow = Color(0xFFD5CFC9); // shadow edge
-  static const fieldBg = Color(0xFFF2EDE8); // inset field surface
-  static const fieldBorder = Color(0xFFE6DFD8); // subtle border
-  static const ink = Color(0xFF1B1B1B); // primary text
-  static const muted = Color(0xFF7A7570); // secondary text
-  static const hint = Color(0xFFABA5A0); // placeholder text
+  static const bg = Color(0xFFF8F6F2); // Warm Ivory neumorphic base
+  static const lightShadow = Color(0xFFFFFFFF); // highlight edge
+  static const darkShadow = Color(0xFFE0DCD7); // shadow edge
+  static const fieldBg = Color(0xFFF3F1ED); // inset field surface
+  static const fieldBorder = Color(0xFFE3E6E0); // subtle border
+  static const ink = Color(0xFF29272B); // primary text
+  static const muted = Color(0xFF6B6670); // secondary text
+  static const hint = Color(0xFF9A959F); // placeholder text
 }
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -114,9 +115,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       final resolved = _looksLikeEmail
           ? await auth.login(email: id, password: _password.text)
           : await auth.login(username: id, password: _password.text);
-      await ref
-          .read(sessionProvider.notifier)
-          .adoptRegistered(resolved ?? id);
+      await ref.read(sessionProvider.notifier).adoptRegistered(resolved ?? id);
       if (!mounted) return;
       context.go('/home');
       unawaited(_maybeOfferBiometric());
@@ -251,115 +250,110 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 28),
               physics: const BouncingScrollPhysics(),
               child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: constraints.maxHeight,
-                ),
-                child: IntrinsicHeight(
-                  child: Column(
-                    children: [
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    // ── Logo emblem ────────────────────────────────
+                    _buildLogoEmblem(),
+
+                    const SizedBox(height: 24),
+
+                    // ── Welcome text ───────────────────────────────
+                    const Text(
+                      'Welcome Back',
+                      textScaler: TextScaler.noScaling,
+                      style: TextStyle(
+                        color: _Neu.ink,
+                        fontSize: 28,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.6,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Sign in to continue',
+                      textScaler: TextScaler.noScaling,
+                      style: TextStyle(
+                        color: _Neu.muted,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+
+                    const SizedBox(height: 28),
+
+                    // ── Error banner ───────────────────────────────
+                    if (_error != null) ...[
+                      _buildErrorBanner(),
                       const SizedBox(height: 16),
-
-                      // ── Logo emblem ────────────────────────────────
-                      _buildLogoEmblem(),
-
-                      const SizedBox(height: 24),
-
-                      // ── Welcome text ───────────────────────────────
-                      const Text(
-                        'Welcome Back',
-                        textScaler: TextScaler.noScaling,
-                        style: TextStyle(
-                          color: _Neu.ink,
-                          fontSize: 28,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.6,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      const Text(
-                        'Sign in to continue',
-                        textScaler: TextScaler.noScaling,
-                        style: TextStyle(
-                          color: _Neu.muted,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-
-                      const SizedBox(height: 28),
-
-                      // ── Error banner ───────────────────────────────
-                      if (_error != null) ...[
-                        _buildErrorBanner(),
-                        const SizedBox(height: 16),
-                      ],
-
-                      // ── Username or Email field ────────────────────
-                      _buildNeumorphicField(
-                        controller: _identifier,
-                        hintText: 'Username or Email',
-                        prefixIcon: Icons.person_outline_rounded,
-                        keyboardType: TextInputType.emailAddress,
-                        textCapitalization: TextCapitalization.none,
-                        onSubmitted: (_) => _submit(),
-                      ),
-
-                      const SizedBox(height: 16),
-
-                      // ── Password field ─────────────────────────────
-                      _buildNeumorphicField(
-                        controller: _password,
-                        hintText: 'Password',
-                        prefixIcon: Icons.lock_outline_rounded,
-                        obscureText: !_passwordVisible,
-                        suffixIcon: IconButton(
-                          onPressed: () =>
-                              setState(() => _passwordVisible = !_passwordVisible),
-                          icon: Icon(
-                            _passwordVisible
-                                ? Icons.visibility_rounded
-                                : Icons.visibility_off_rounded,
-                            size: 20,
-                            color: _Neu.hint,
-                          ),
-                        ),
-                        onSubmitted: (_) => _submit(),
-                      ),
-
-                      const SizedBox(height: 12),
-
-                      // ── Remember Me + Forgot Password ──────────────
-                      _buildRememberForgotRow(),
-
-                      const SizedBox(height: 20),
-
-                      // ── Login button ───────────────────────────────
-                      _buildLoginButton(),
-
-                      // ── Biometric ──────────────────────────────────
-                      if (_biometricReady) ...[
-                        const SizedBox(height: 12),
-                        _buildBiometricButton(),
-                      ],
-
-                      const SizedBox(height: 22),
-
-                      // ── OR CONTINUE WITH ───────────────────────────
-                      _buildDividerRow(),
-
-                      const SizedBox(height: 16),
-
-                      // ── Social / Guest row ─────────────────────────
-                      _buildSocialRow(),
-
-                      const SizedBox(height: 20),
-
-                      // ── Create account link ────────────────────────
-                      _buildSignupLink(),
-
-                      const SizedBox(height: 20),
                     ],
-                  ),
+
+                    // ── Username or Email field ────────────────────
+                    _buildNeumorphicField(
+                      controller: _identifier,
+                      hintText: 'Username or Email',
+                      prefixIcon: Icons.person_outline_rounded,
+                      keyboardType: TextInputType.emailAddress,
+                      textCapitalization: TextCapitalization.none,
+                      onSubmitted: (_) => _submit(),
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    // ── Password field ─────────────────────────────
+                    _buildNeumorphicField(
+                      controller: _password,
+                      hintText: 'Password',
+                      prefixIcon: Icons.lock_outline_rounded,
+                      obscureText: !_passwordVisible,
+                      suffixIcon: IconButton(
+                        onPressed: () => setState(
+                          () => _passwordVisible = !_passwordVisible,
+                        ),
+                        icon: Icon(
+                          _passwordVisible
+                              ? Icons.visibility_rounded
+                              : Icons.visibility_off_rounded,
+                          size: 20,
+                          color: _Neu.hint,
+                        ),
+                      ),
+                      onSubmitted: (_) => _submit(),
+                    ),
+
+                    const SizedBox(height: 12),
+
+                    // ── Remember Me + Forgot Password ──────────────
+                    _buildRememberForgotRow(),
+
+                    const SizedBox(height: 20),
+
+                    // ── Login button ───────────────────────────────
+                    _buildLoginButton(),
+
+                    // ── Biometric ──────────────────────────────────
+                    if (_biometricReady) ...[
+                      const SizedBox(height: 12),
+                      _buildBiometricButton(),
+                    ],
+
+                    // ── OR CONTINUE WITH ───────────────────────────
+                    _buildDividerRow(),
+
+                    const SizedBox(height: 16),
+
+                    // ── Social / Guest row ─────────────────────────
+                    _buildSocialRow(),
+
+                    const SizedBox(height: 20),
+
+                    // ── Create account link ────────────────────────
+                    _buildSignupLink(),
+
+                    const SizedBox(height: 20),
+                  ],
                 ),
               ),
             );
@@ -372,59 +366,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   // ── Widget Builders ──────────────────────────────────────────────────────
 
   Widget _buildLogoEmblem() {
-    return Container(
-      width: 100,
-      height: 100,
-      decoration: BoxDecoration(
-        color: _Neu.bg,
-        borderRadius: BorderRadius.circular(28),
-        boxShadow: const [
-          BoxShadow(
-            color: _Neu.lightShadow,
-            offset: Offset(-6, -6),
-            blurRadius: 14,
-          ),
-          BoxShadow(
-            color: _Neu.darkShadow,
-            offset: Offset(6, 6),
-            blurRadius: 14,
-          ),
-        ],
-      ),
-      child: Center(
-        child: Container(
-          width: 64,
-          height: 64,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            gradient: const LinearGradient(
-              colors: [ShukColors.orange, ShukColors.brandDark],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: ShukColors.orange.withValues(alpha: 0.35),
-                blurRadius: 16,
-                offset: const Offset(0, 6),
-              ),
-            ],
-          ),
-          alignment: Alignment.center,
-          child: const Text(
-            'S',
-            textScaler: TextScaler.noScaling,
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 32,
-              fontWeight: FontWeight.w900,
-              fontStyle: FontStyle.italic,
-              height: 1.0,
-            ),
-          ),
-        ),
-      ),
-    );
+    return const Center(child: ShukLogo(size: 38, dark: true, useAsset: true));
   }
 
   Widget _buildErrorBanner() {
@@ -520,6 +462,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       alignment: WrapAlignment.spaceBetween,
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: 8,
+      runSpacing: 8,
       children: [
         // Remember Me
         GestureDetector(
@@ -531,12 +474,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 width: 22,
                 height: 22,
                 decoration: BoxDecoration(
-                  color: _rememberMe ? ShukColors.orange : _Neu.bg,
+                  color: _rememberMe ? ShukColors.brand : _Neu.bg,
                   borderRadius: BorderRadius.circular(6),
                   border: Border.all(
-                    color: _rememberMe
-                        ? ShukColors.orange
-                        : _Neu.fieldBorder,
+                    color: _rememberMe ? ShukColors.brand : _Neu.fieldBorder,
                     width: 1.5,
                   ),
                 ),
@@ -551,6 +492,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               const SizedBox(width: 8),
               const Text(
                 'Remember Me',
+                textScaler: TextScaler.noScaling,
                 style: TextStyle(
                   color: _Neu.ink,
                   fontSize: 13,
@@ -562,13 +504,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         ),
         // Forgot Password
         GestureDetector(
-          onTap: _loading ? null : () {
-            // Navigate to forgot password if route exists, otherwise no-op
-          },
-          child: const Text(
+          onTap: _loading ? null : () {},
+          child:       Text(
             'Forgot Password?',
+            textScaler: TextScaler.noScaling,
             style: TextStyle(
-              color: ShukColors.orange,
+              color: ShukColors.brand,
               fontSize: 13,
               fontWeight: FontWeight.w600,
             ),
@@ -586,14 +527,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 6),
         decoration: BoxDecoration(
           borderRadius: ShukRadius.pill,
-          gradient: const LinearGradient(
-            colors: [ShukColors.orange, ShukColors.brandDark],
-            begin: Alignment.centerLeft,
-            end: Alignment.centerRight,
-          ),
+          color: ShukColors.brand,
           boxShadow: [
             BoxShadow(
-              color: ShukColors.orange.withValues(alpha: 0.38),
+              color: ShukColors.brand.withValues(alpha: 0.38),
               blurRadius: 20,
               offset: const Offset(0, 8),
             ),
@@ -672,11 +609,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              Icons.fingerprint_rounded,
-              size: 20,
-              color: ShukColors.orange,
-            ),
+            Icon(Icons.fingerprint_rounded, size: 20, color: ShukColors.brand),
             const SizedBox(width: 8),
             const Text(
               'Sign in with biometrics',
@@ -695,9 +628,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget _buildDividerRow() {
     return Row(
       children: [
-        Expanded(
-          child: Container(height: 1, color: _Neu.fieldBorder),
-        ),
+        Expanded(child: Container(height: 1, color: _Neu.fieldBorder)),
         const Padding(
           padding: EdgeInsets.symmetric(horizontal: 14),
           child: Text(
@@ -711,26 +642,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ),
           ),
         ),
-        Expanded(
-          child: Container(height: 1, color: _Neu.fieldBorder),
-        ),
+        Expanded(child: Container(height: 1, color: _Neu.fieldBorder)),
       ],
     );
   }
 
   Widget _buildSocialRow() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        // Guest mode button (replacing social buttons since Shuk
-        // doesn't have Google/Discord/Facebook auth – keeping the
-        // neumorphic style from the reference)
-        _buildNeumorphicIconButton(
-          icon: Icons.visibility_outlined,
-          label: 'Continue as guest',
-          onTap: _loading ? null : _continueAsGuest,
-        ),
-      ],
+    return Center(
+      child: _buildNeumorphicIconButton(
+        icon: Icons.visibility_outlined,
+        label: 'Continue as guest',
+        onTap: _loading ? null : _continueAsGuest,
+      ),
     );
   }
 
@@ -743,7 +666,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       onTap: onTap,
       child: Container(
         height: 50,
-        padding: const EdgeInsets.symmetric(horizontal: 20),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
         decoration: BoxDecoration(
           color: _Neu.bg,
           borderRadius: BorderRadius.circular(16),
@@ -765,12 +688,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           children: [
             Icon(icon, size: 20, color: _Neu.muted),
             const SizedBox(width: 10),
-            Text(
-              label,
-              style: const TextStyle(
-                color: _Neu.ink,
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
+            Flexible(
+              child: Text(
+                label,
+                textScaler: TextScaler.noScaling,
+                style: const TextStyle(
+                  color: _Neu.ink,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ],
@@ -786,17 +712,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       children: [
         const Text(
           'New to Shuk? ',
-          style: TextStyle(
-            color: _Neu.muted,
-            fontSize: 14,
-          ),
+          style: TextStyle(color: _Neu.muted, fontSize: 14),
         ),
         GestureDetector(
           onTap: _loading ? null : () => context.go('/signup'),
-          child: const Text(
+          child:       Text(
             'Create an account',
             style: TextStyle(
-              color: ShukColors.orange,
+              color: ShukColors.brand,
               fontWeight: FontWeight.w700,
               fontSize: 14,
             ),

@@ -94,13 +94,13 @@ class _RoomScreenState extends ConsumerState<RoomScreen> {
                     color: ShukColors.brand.withValues(alpha: 0.20),
                   ),
                 ),
-                child: const Icon(
+                child:       Icon(
                   Icons.forum_rounded,
                   color: ShukColors.brand,
                 ),
               ),
               const SizedBox(height: 16),
-              const Text(
+                    Text(
                 'Opening the room…',
                 style: TextStyle(
                   fontSize: 14,
@@ -131,7 +131,7 @@ class _RoomScreenState extends ConsumerState<RoomScreen> {
             if (memberCount > 0)
               Text(
                 '$memberCount ${memberCount == 1 ? 'member' : 'members'}',
-                style: const TextStyle(
+                style:       TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w500,
                   color: ShukColors.inkMuted,
@@ -152,7 +152,7 @@ class _RoomScreenState extends ConsumerState<RoomScreen> {
                 ),
               const PopupMenuItem(value: 'leave', child: Text('Leave room')),
               if (_isCreator)
-                const PopupMenuItem(
+                      PopupMenuItem(
                   value: 'delete',
                   child: Text(
                     'Delete room',
@@ -234,7 +234,7 @@ class _RoomScreenState extends ConsumerState<RoomScreen> {
                     color: ShukColors.brandSoft,
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Icon(
+                  child:       Icon(
                     Icons.person_add_alt_1_rounded,
                     color: ShukColors.brand,
                     size: 20,
@@ -328,7 +328,7 @@ class _RoomScreenState extends ConsumerState<RoomScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text(
+            child:       Text(
               'Delete',
               style: TextStyle(color: ShukColors.negative),
             ),

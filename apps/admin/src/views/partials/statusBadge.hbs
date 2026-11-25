@@ -1,13 +1,13 @@
 {{#if (eq status "active")}}
-  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-700">active</span>
+  <span class="badge badge-success">active</span>
 {{else if (eq status "suspended")}}
-  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-700">suspended</span>
+  <span class="badge badge-warning">suspended</span>
 {{else if (eq status "banned")}}
-  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-700">banned</span>
+  <span class="badge badge-error">banned</span>
 {{else if (eq status "pending_verification")}}
-  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-100 text-indigo-700">awaiting email</span>
+  <span class="badge badge-primary">awaiting email</span>
 {{else if (eq status "pending_username")}}
-  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-200 text-slate-700">pending username</span>
+  <span class="badge badge-neutral">pending username</span>
 {{else}}
-  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600">{{status}}</span>
+  <span class="badge badge-ghost">{{status}}</span>
 {{/if}}

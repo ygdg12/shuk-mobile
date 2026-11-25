@@ -63,30 +63,22 @@ class ProfileHeader extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        if (url == null || url.isEmpty)
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [ShukColors.brand, ShukColors.brandDark],
-              ),
-            ),
-          )
-        else
-          Image.network(
-            url,
-            fit: BoxFit.cover,
-            errorBuilder: (_, _, _) => const DecoratedBox(
+          if (url == null || url.isEmpty)
+                  DecoratedBox(
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [ShukColors.brand, ShukColors.brandDark],
+                color: ShukColors.brand,
+              ),
+            )
+          else
+            Image.network(
+              url,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) =>       DecoratedBox(
+                decoration: BoxDecoration(
+                  color: ShukColors.brand,
                 ),
               ),
             ),
-          ),
         Positioned(
           right: -36,
           top: -54,
@@ -114,21 +106,17 @@ class ProfileHeader extends StatelessWidget {
             ),
           ),
         ),
-        const Positioned(
-          left: 0,
-          right: 0,
-          bottom: 0,
-          height: 54,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Color(0x00000000), Color(0x33000000)],
+          const Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: 54,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: Color(0x22000000),
               ),
             ),
           ),
-        ),
       ],
     );
   }

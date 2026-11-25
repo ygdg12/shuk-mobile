@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -235,12 +235,8 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
             bannerUrl: bannerUrl,
             avatar: Container(
               padding: const EdgeInsets.all(3),
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [ShukColors.brand, ShukColors.brandDark],
-                ),
+              decoration:       BoxDecoration(
+                color: ShukColors.brand,
                 shape: BoxShape.circle,
               ),
               child: Container(
@@ -260,7 +256,7 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
               children: [
                 Text(
                   'u/$username',
-                  style: const TextStyle(
+                  style:       TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.w800,
                     letterSpacing: -0.4,
@@ -271,7 +267,7 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
                   const SizedBox(height: 4),
                   Text(
                     'Joined $joined ago',
-                    style: const TextStyle(
+                    style:       TextStyle(
                       fontSize: 13,
                       color: ShukColors.inkMuted,
                     ),
@@ -307,7 +303,7 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
                               color: ShukColors.brandSoft,
                               borderRadius: BorderRadius.circular(9),
                             ),
-                            child: const Icon(
+                            child:       Icon(
                               Icons.person_outline_rounded,
                               size: 16,
                               color: ShukColors.brand,
@@ -329,7 +325,7 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
                       else
                         Text(
                           bio,
-                          style: const TextStyle(
+                          style:       TextStyle(
                             fontSize: 14.5,
                             height: 1.55,
                             color: ShukColors.inkMuted,
@@ -356,7 +352,7 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
                                 color: ShukColors.brandSoft,
                                 borderRadius: BorderRadius.circular(9),
                               ),
-                              child: const Icon(
+                              child:       Icon(
                                 Icons.sell_outlined,
                                 size: 16,
                                 color: ShukColors.brand,
@@ -438,11 +434,7 @@ class _StatsPanel extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 15, 16, 15),
       decoration: BoxDecoration(
         borderRadius: ShukRadius.card,
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [ShukColors.charcoal, ShukColors.dark],
-        ),
+        color: ShukColors.dark,
         boxShadow: [
           BoxShadow(
             color: ShukColors.dark.withValues(alpha: 0.14),

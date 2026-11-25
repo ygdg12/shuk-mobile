@@ -15,7 +15,7 @@ class ShukHeroPanel extends StatelessWidget {
     this.icon = Icons.auto_awesome_rounded,
     this.trailing,
     this.footer,
-    this.colors = const [ShukColors.charcoal, ShukColors.dark],
+    this.colors,
   });
 
   final String eyebrow;
@@ -24,19 +24,17 @@ class ShukHeroPanel extends StatelessWidget {
   final IconData icon;
   final Widget? trailing;
   final Widget? footer;
-  final List<Color> colors;
+  final List<Color>? colors;
 
   @override
   Widget build(BuildContext context) {
+    final panelColors = colors ?? [ShukColors.charcoal, ShukColors.dark];
+
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 14, 16, 4),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: colors.length >= 2 ? colors : [colors.first, colors.first],
-        ),
+        color: panelColors.first,
         boxShadow: [
           BoxShadow(
             color: ShukColors.dark.withValues(alpha: 0.16),
@@ -99,7 +97,7 @@ class ShukHeroPanel extends StatelessWidget {
                     Expanded(
                       child: Text(
                         eyebrow.toUpperCase(),
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: ShukColors.cream,
                           fontSize: 10.5,
                           fontWeight: FontWeight.w800,

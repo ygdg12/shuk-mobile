@@ -3,31 +3,31 @@
 <head>
   {{> head}}
 </head>
-<body class="bg-slate-50 text-slate-900 min-h-screen">
+<body class="bg-base-200 text-base-content min-h-screen">
   {{> nav}}
   <main class="max-w-6xl mx-auto px-4 sm:px-6 py-8">
-    <h1 class="text-2xl font-semibold text-slate-900">Audit log</h1>
-    <p class="text-slate-500 text-sm mt-1">Immutable record of admin actions{{#if logs}} — {{logs.length}} entries{{/if}}</p>
+    <h1 class="text-2xl font-semibold text-base-content">Audit log</h1>
+    <p class="text-base-content/60 text-sm mt-1">Immutable record of admin actions{{#if logs}} — {{logs.length}} entries{{/if}}</p>
 
-    <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden mt-6">
-      <table class="w-full text-sm">
-        <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-          <tr class="text-left">
-            <th class="px-5 py-3 font-medium">Action</th>
-            <th class="px-5 py-3 font-medium">Target</th>
-            <th class="px-5 py-3 font-medium">IP</th>
-            <th class="px-5 py-3 font-medium">When</th>
+    <div class="bg-base-100 rounded-2xl border border-base-300 overflow-hidden mt-6">
+      <table class="table table-sm w-full">
+        <thead class="text-xs uppercase tracking-wide text-base-content/60">
+          <tr>
+            <th class="px-5 py-3">Action</th>
+            <th class="px-5 py-3">Target</th>
+            <th class="px-5 py-3">IP</th>
+            <th class="px-5 py-3">When</th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-slate-100">
+        <tbody class="divide-y divide-base-300">
           {{#each logs}}
-          <tr class="hover:bg-slate-50">
+          <tr class="hover:bg-base-200">
             <td class="px-5 py-3">
-              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700 font-mono">{{action}}</span>
+              <span class="badge badge-ghost font-mono">{{action}}</span>
             </td>
-            <td class="px-5 py-3 text-slate-600">{{targetType}} <span class="font-mono text-slate-500 text-xs">{{targetId}}</span></td>
-            <td class="px-5 py-3 text-slate-500 font-mono text-xs">{{ipAddress}}</td>
-            <td class="px-5 py-3 text-slate-500">{{createdAt}}</td>
+            <td class="px-5 py-3 text-base-content/70">{{targetType}} <span class="font-mono text-base-content/60 text-xs">{{targetId}}</span></td>
+            <td class="px-5 py-3 text-base-content/60 font-mono text-xs">{{ipAddress}}</td>
+            <td class="px-5 py-3 text-base-content/60">{{createdAt}}</td>
           </tr>
           {{/each}}
         </tbody>

@@ -43,24 +43,17 @@ class _ShukSkeletonState extends State<ShukSkeleton>
       animation: _controller,
       builder: (context, _) {
         final t = Curves.easeInOut.transform(_controller.value);
-        return Container(
-          width: widget.width,
-          height: widget.height,
-          decoration: BoxDecoration(
-            shape: widget.shape,
-            borderRadius: widget.shape == BoxShape.circle
-                ? null
-                : BorderRadius.circular(widget.radius),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                ShukColors.lineSoft,
-                Color.lerp(ShukColors.lineSoft, ShukColors.line, t)!,
-              ],
+          return Container(
+            width: widget.width,
+            height: widget.height,
+            decoration: BoxDecoration(
+              shape: widget.shape,
+              borderRadius: widget.shape == BoxShape.circle
+                  ? null
+                  : BorderRadius.circular(widget.radius),
+              color: Color.lerp(ShukColors.lineSoft, ShukColors.line, t),
             ),
-          ),
-        );
+          );
       },
     );
   }
