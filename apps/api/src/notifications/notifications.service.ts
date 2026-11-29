@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DeviceToken, Notification, NotificationType } from '@shuk/shared';
 import { IsNull, Repository } from 'typeorm';
@@ -110,6 +110,7 @@ export class NotificationsService {
       'commentId',
       'roomId',
       'conversationId',
+      'invitationLink',
     ] as const) {
       const value = p[key];
       if (typeof value === 'string') data[key] = value;
@@ -146,6 +147,12 @@ export class NotificationsService {
       where: { userId, readAt: IsNull() },
     });
     return { count };
+  }
+
+  async get(userId: string, id: string) {
+    const row = await this.notifications.findOne({ where: { id, userId } });
+    if (!row) throw new NotFoundException('Notification not found');
+    return row;
   }
 
   async markRead(userId: string, id: string) {

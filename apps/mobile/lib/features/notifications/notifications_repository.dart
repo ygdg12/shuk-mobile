@@ -14,14 +14,30 @@ class NotificationsRepository {
 
   final Dio _dio;
 
-  Future<Map<String, dynamic>> list() async {
-    final res = await _dio.get('/notifications');
+  Future<Map<String, dynamic>> list({String? cursor}) async {
+    final res = await _dio.get(
+      '/notifications',
+      queryParameters: cursor == null ? null : {'cursor': cursor},
+    );
     return res.data as Map<String, dynamic>;
   }
 
   Future<int> unreadCount() async {
     final res = await _dio.get('/notifications/unread-count');
     return (res.data as Map<String, dynamic>)['count'] as int;
+  }
+
+  Future<Map<String, dynamic>> get(String id) async {
+    final res = await _dio.get('/notifications/${Uri.encodeComponent(id)}');
+    return res.data as Map<String, dynamic>;
+  }
+
+  Future<void> markRead(String id) async {
+    await _dio.patch('/notifications/${Uri.encodeComponent(id)}/read');
+  }
+
+  Future<void> markAllRead() async {
+    await _dio.post('/notifications/read-all');
   }
 
   /// Ties this install's FCM token to the signed-in member. Re-registering an

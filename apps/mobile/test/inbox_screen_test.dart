@@ -36,6 +36,20 @@ class _FakeChatRepository extends ChatRepository {
       };
 
   @override
+  Future<List<Map<String, dynamic>>> listConversations() async => [
+        {
+          'id': 'conv1',
+          'peer': {
+            'id': 'u3',
+            'username': 'charlie',
+            'avatarUrl': null,
+          },
+          'lastMessageAt': '2026-11-28T12:00:00Z',
+          'lastMessage': 'Hey, how are you doing?',
+        },
+      ];
+
+  @override
   Future<Map<String, dynamic>> acceptRoomRequest(String requestId) async {
     accepted = requestId;
     return {'roomId': 'room1', 'name': 'Late night chats'};
@@ -59,6 +73,10 @@ Future<void> _pumpInbox(WidgetTester tester, _FakeChatRepository chat) async {
       GoRoute(
         path: '/chats/room/:id',
         builder: (_, _) => const Scaffold(body: Text('room-open')),
+      ),
+      GoRoute(
+        path: '/chats/dm/:id',
+        builder: (_, _) => const Scaffold(body: Text('dm-open')),
       ),
     ],
   );
@@ -85,6 +103,27 @@ void main() {
     expect(find.text('Waiting on u/bob to accept'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, 'Accept'), findsOneWidget);
     expect(find.widgetWithText(OutlinedButton, 'Decline'), findsOneWidget);
+  });
+
+  testWidgets('inbox displays both room requests at the top and conversation messages below', (
+    tester,
+  ) async {
+    final chat = _FakeChatRepository();
+    await _pumpInbox(tester, chat);
+
+    // Room request header & items at the top
+    expect(find.text('ROOM REQUESTS'), findsOneWidget);
+    expect(find.text('u/alice'), findsOneWidget);
+
+    // Messages / Conversations section below
+    expect(find.text('MESSAGES'), findsOneWidget);
+    expect(find.text('u/charlie'), findsOneWidget);
+    expect(find.text('Hey, how are you doing?'), findsOneWidget);
+
+    // Tap on conversation opens direct message thread
+    await tester.tap(find.text('u/charlie'));
+    await tester.pumpAndSettle();
+    expect(find.text('dm-open'), findsOneWidget);
   });
 
   testWidgets('accepting a request opens the room it creates', (tester) async {

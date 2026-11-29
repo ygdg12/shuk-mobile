@@ -45,6 +45,13 @@ export class NotificationsController {
     return this.notifications.unreadCount(user.sub);
   }
 
+  @Get(':id')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  get(@CurrentUser() user: { sub: string }, @Param('id') id: string) {
+    return this.notifications.get(user.sub, id);
+  }
+
   @Patch(':id/read')
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)

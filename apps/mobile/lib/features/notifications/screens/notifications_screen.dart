@@ -2,24 +2,35 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/api_error.dart';
 import '../../../core/formatting.dart';
 import '../../../core/theme.dart';
 import '../../../core/ui/shuk_back_button.dart';
 import '../../../core/ui/shuk_hero_panel.dart';
 import '../../../core/ui/shuk_skeleton.dart';
 import '../../../core/ui/states.dart';
-import '../notifications_repository.dart';
+import '../notification_routes.dart';
+import '../notifications_controller.dart';
 
-class NotificationsScreen extends StatelessWidget {
+class NotificationsScreen extends ConsumerWidget {
   const NotificationsScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(notificationsProvider);
     return Scaffold(
       appBar: AppBar(
         leading: const ShukBackButton(),
         title: const Text('Notifications'),
+        actions: [
+          if (state.unreadCount > 0)
+            IconButton(
+              tooltip: 'Mark all as read',
+              icon: const Icon(Icons.done_all_rounded),
+              onPressed: () =>
+                  ref.read(notificationsProvider.notifier).markAllRead(),
+            ),
+          const SizedBox(width: 4),
+        ],
       ),
       body: const NotificationsView(),
     );
@@ -28,51 +39,15 @@ class NotificationsScreen extends StatelessWidget {
 
 /// The notification list without a page shell, so the inbox can host it as a
 /// tab and the standalone screen can keep its own back button.
-class NotificationsView extends ConsumerStatefulWidget {
+class NotificationsView extends ConsumerWidget {
   const NotificationsView({super.key});
 
   @override
-  ConsumerState<NotificationsView> createState() => _NotificationsViewState();
-}
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(notificationsProvider);
+    final controller = ref.read(notificationsProvider.notifier);
 
-class _NotificationsViewState extends ConsumerState<NotificationsView> {
-  List<Map<String, dynamic>> _items = [];
-  bool _loading = true;
-  String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final page = await ref.read(notificationsRepositoryProvider).list();
-      if (!mounted) return;
-      setState(() => _items = asMapList(page['data']));
-    } catch (e) {
-      if (!mounted) return;
-      setState(
-        () =>
-            _error = describeError(e, fallback: 'Could not load notifications'),
-      );
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  int get _unreadCount => _items.where((n) => n['readAt'] == null).length;
-
-  @override
-  Widget build(BuildContext context) => _body();
-
-  Widget _body() {
-    if (_loading && _items.isEmpty) {
+    if (state.loading && !state.initialized) {
       return ListView(
         padding: const EdgeInsets.only(top: 14, bottom: 32),
         children: const [
@@ -83,35 +58,65 @@ class _NotificationsViewState extends ConsumerState<NotificationsView> {
         ],
       );
     }
-    if (_error != null && _items.isEmpty) {
-      return ErrorView(message: _error!, onRetry: _load);
+    if (state.error != null && state.items.isEmpty) {
+      return ErrorView(
+        message: state.error!,
+        onRetry: () => controller.refresh(),
+      );
     }
 
-    final unread = _items.where((n) => n['readAt'] == null).toList();
-    final earlier = _items.where((n) => n['readAt'] != null).toList();
-    final allRead = unread.isEmpty && _items.isNotEmpty;
+    final unread = state.items.where((n) => n['readAt'] == null).toList();
+    final earlier = state.items.where((n) => n['readAt'] != null).toList();
+    final allRead = unread.isEmpty && state.items.isNotEmpty;
+
+    Future<void> open(Map<String, dynamic> notification) async {
+      final id = notification['id'] as String?;
+      final route = routeForNotification(
+        notification['type'] as String? ?? '',
+        asMap(notification['payload']) ?? const {},
+      );
+      if (id != null) await controller.markRead(id);
+      if (!context.mounted || route == null) return;
+      context.push(route);
+    }
+
+    void openActor(String actor) {
+      if (context.mounted) context.push('/u/$actor');
+    }
 
     return RefreshIndicator(
-      onRefresh: _load,
+      onRefresh: controller.refresh,
       child: ListView(
         padding: const EdgeInsets.only(top: 14, bottom: 32),
         children: [
           ShukHeroPanel(
             eyebrow: 'Activity',
             title: 'Stay in the loop',
-            subtitle: _items.isEmpty
+            subtitle: state.items.isEmpty
                 ? 'Replies, mentions and invites will collect here.'
                 : allRead
                 ? 'You are all caught up. Nothing needs your attention.'
-                : 'You have $_unreadCount unread '
-                      '${_unreadCount == 1 ? 'update' : 'updates'}.',
+                : 'You have ${state.unreadCount} unread '
+                      '${state.unreadCount == 1 ? 'update' : 'updates'}.',
             icon: Icons.notifications_active_outlined,
             trailing: _CountBadge(
-              count: _unreadCount,
-              total: _items.length,
+              count: state.unreadCount,
+              total: state.items.length,
             ),
           ),
-          if (_items.isEmpty)
+          if (state.unreadCount > 0)
+            Align(
+              alignment: Alignment.centerRight,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: TextButton.icon(
+                  onPressed: controller.markAllRead,
+                  icon: const Icon(Icons.done_all_rounded, size: 16),
+                  label: const Text('Mark all as read'),
+                ),
+              ),
+            ),
+          if (state.items.isEmpty)
             const Padding(
               padding: EdgeInsets.only(top: 34),
               child: EmptyState(
@@ -123,17 +128,19 @@ class _NotificationsViewState extends ConsumerState<NotificationsView> {
             )
           else ...[
             if (unread.isNotEmpty) ...[
-              _SectionLabel(
-                label: 'New',
-                count: unread.length,
-                accent: true,
-              ),
+              _SectionLabel(label: 'New', count: unread.length, accent: true),
               for (final notification in unread)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
                   child: _NotificationTile(
                     notification: notification,
                     unread: true,
+                    onOpen: () => open(notification),
+                    onActorTap: (actor) {
+                      final id = notification['id'] as String?;
+                      if (id != null) controller.markRead(id);
+                      openActor(actor);
+                    },
                   ),
                 ),
             ],
@@ -145,9 +152,31 @@ class _NotificationsViewState extends ConsumerState<NotificationsView> {
                   child: _NotificationTile(
                     notification: notification,
                     unread: false,
+                    onOpen: () => open(notification),
+                    onActorTap: (actor) {
+                      final id = notification['id'] as String?;
+                      if (id != null) controller.markRead(id);
+                      openActor(actor);
+                    },
                   ),
                 ),
             ],
+            if (state.nextCursor != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                child: OutlinedButton(
+                  onPressed: state.loadingMore
+                      ? null
+                      : () => controller.loadMore(),
+                  child: state.loadingMore
+                      ? const SizedBox(
+                          height: 18,
+                          width: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('Load older notifications'),
+                ),
+              ),
           ],
         ],
       ),
@@ -180,7 +209,9 @@ class _CountBadge extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
-            count > 0 ? Icons.mark_email_unread_rounded : Icons.done_all_rounded,
+            count > 0
+                ? Icons.mark_email_unread_rounded
+                : Icons.done_all_rounded,
             size: 14,
             color: count > 0 ? ShukColors.brand : ShukColors.cream,
           ),
@@ -248,10 +279,17 @@ class _SectionLabel extends StatelessWidget {
 }
 
 class _NotificationTile extends StatelessWidget {
-  const _NotificationTile({required this.notification, required this.unread});
+  const _NotificationTile({
+    required this.notification,
+    required this.unread,
+    required this.onOpen,
+    required this.onActorTap,
+  });
 
   final Map<String, dynamic> notification;
   final bool unread;
+  final VoidCallback onOpen;
+  final ValueChanged<String> onActorTap;
 
   @override
   Widget build(BuildContext context) {
@@ -260,7 +298,7 @@ class _NotificationTile extends StatelessWidget {
     final createdAt = relativeTime(notification['createdAt'] as String?);
 
     final view = _describe(type, payload);
-    final route = _routeFor(type, payload);
+    final hasRoute = routeForNotification(type, payload) != null;
 
     return Material(
       color: unread ? const Color(0xFFFFF8F3) : ShukColors.surface,
@@ -274,7 +312,7 @@ class _NotificationTile extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: route == null ? null : () => context.push(route),
+        onTap: hasRoute ? onOpen : null,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(13, 13, 14, 13),
           child: Row(
@@ -300,18 +338,15 @@ class _NotificationTile extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        // The actor's name is the one thing here worth opening
-                        // on its own — it leads to their profile rather than to
-                        // whatever the notification as a whole points at.
                         if (view.actor != null) ...[
                           InkWell(
                             borderRadius: ShukRadius.pill,
-                            onTap: () => context.push('/u/${view.actor}'),
+                            onTap: () => onActorTap(view.actor!),
                             child: Text(
                               'u/${view.actor}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style:       TextStyle(
+                              style: TextStyle(
                                 fontSize: 13.5,
                                 height: 1.35,
                                 fontWeight: FontWeight.w800,
@@ -342,7 +377,7 @@ class _NotificationTile extends StatelessWidget {
                             width: 8,
                             height: 8,
                             margin: const EdgeInsets.only(top: 4),
-                            decoration:       BoxDecoration(
+                            decoration: BoxDecoration(
                               color: ShukColors.brand,
                               shape: BoxShape.circle,
                             ),
@@ -356,7 +391,7 @@ class _NotificationTile extends StatelessWidget {
                         view.body!,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style:       TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
                           height: 1.42,
                           color: ShukColors.inkMuted,
@@ -366,23 +401,19 @@ class _NotificationTile extends StatelessWidget {
                     const SizedBox(height: 6),
                     Row(
                       children: [
-                        Icon(
-                          view.icon,
-                          size: 12,
-                          color: ShukColors.inkFaint,
-                        ),
+                        Icon(view.icon, size: 12, color: ShukColors.inkFaint),
                         const SizedBox(width: 4),
                         Text(
                           createdAt.isEmpty ? 'Just now' : '$createdAt ago',
-                          style:       TextStyle(
+                          style: TextStyle(
                             fontSize: 11.5,
                             color: ShukColors.inkFaint,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
                         const Spacer(),
-                        if (route != null)
-                                Icon(
+                        if (hasRoute)
+                          Icon(
                             Icons.chevron_right_rounded,
                             size: 16,
                             color: ShukColors.inkFaint,
@@ -403,8 +434,6 @@ class _NotificationTile extends StatelessWidget {
   /// sets. `content_removed` carries two different shapes under one type —
   /// a `postId` for removals and a `commentId` for comment removals.
   static _NotificationView _describe(String type, Map<String, dynamic> p) {
-    // Comment notifications name who acted; with a name the sentence reads as
-    // the tail after `u/name`, without one it has to fall back to "Someone".
     final actor = p['actorUsername'] as String?;
     switch (type) {
       case 'comment_reply':
@@ -457,14 +486,14 @@ class _NotificationTile extends StatelessWidget {
           body: p['roomName'] as String?,
         );
       case 'dm_message':
-        return       _NotificationView(
+        return _NotificationView(
           icon: Icons.mail_outline_rounded,
           background: ShukColors.brandSoft,
           foreground: ShukColors.brand,
           title: 'New direct message',
         );
       case 'report_outcome':
-        return       _NotificationView(
+        return _NotificationView(
           icon: Icons.fact_check_outlined,
           background: Color(0xFFECFDF5),
           foreground: ShukColors.positive,
@@ -477,34 +506,6 @@ class _NotificationTile extends StatelessWidget {
           foreground: ShukColors.inkMuted,
           title: 'Notification',
         );
-    }
-  }
-
-  /// Where tapping this notification goes. Null makes the row inert, which is
-  /// the honest answer for types that carry nothing worth opening.
-  static String? _routeFor(String type, Map<String, dynamic> p) {
-    switch (type) {
-      case 'comment_reply':
-      case 'post_comment':
-        final postId = p['postId'] as String?;
-        return postId == null ? null : '/posts/$postId';
-      case 'dm_message':
-        final conversationId = p['conversationId'] as String?;
-        return conversationId == null ? null : '/chats/dm/$conversationId';
-      case 'room_invite':
-        // The payload carries the invite link as well as the room: without
-        // the token there is nothing the invitee could actually join with.
-        final link = p['invitationLink'] as String?;
-        final token = link == null
-            ? null
-            : Uri.tryParse(link)?.queryParameters['token'];
-        if (token != null && token.isNotEmpty) {
-          return '/rooms/join?token=${Uri.encodeQueryComponent(token)}';
-        }
-        final roomId = p['roomId'] as String?;
-        return roomId == null ? null : '/chats/room/$roomId';
-      default:
-        return null;
     }
   }
 }

@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../features/auth/session.dart';
+import '../features/notifications/notification_settings.dart';
 import '../features/notifications/notifications_repository.dart';
 
 /// Runs in a separate isolate when a push arrives while the app is backgrounded
@@ -34,6 +35,7 @@ class PushNotifications {
 
   bool _initialized = false;
   bool _available = false;
+  bool _enabled = true;
   String? _token;
 
   /// Foreground pushes. The OS does not show a banner itself while the app is
@@ -46,9 +48,14 @@ class PushNotifications {
     return FirebaseMessaging.instance.getInitialMessage();
   }
 
+  void setEnabled(bool value) {
+    _enabled = value;
+    if (!value) unawaited(unregister());
+  }
+
   Future<void> initialize() async {
     if (_initialized) {
-      await registerCurrentToken();
+      if (_enabled) await registerCurrentToken();
       return;
     }
     _initialized = true;
@@ -64,10 +71,11 @@ class PushNotifications {
     await messaging.requestPermission(alert: true, badge: true, sound: true);
 
     _token = await messaging.getToken();
-    await registerCurrentToken();
+    if (_enabled) await registerCurrentToken();
 
     messaging.onTokenRefresh.listen((token) async {
       _token = token;
+      if (!_enabled) return;
       try {
         await _register(token, _platform);
       } catch (e) {
@@ -123,15 +131,25 @@ final pushNotificationsProvider = Provider<PushNotifications>((ref) {
     repo.registerDevice,
     repo.removeDevice,
   );
-  if (ref.read(sessionProvider).isRegistered) {
-    unawaited(push.initialize());
-  }
-  ref.listen<SessionState>(sessionProvider, (_, next) {
-    if (next.isRegistered) {
+
+  bool shouldRegister() =>
+      ref.read(sessionProvider).isRegistered &&
+      ref.read(notificationSettingsProvider);
+
+  void sync() {
+    if (shouldRegister()) {
       unawaited(push.initialize());
     } else {
       unawaited(push.unregister());
     }
+  }
+
+  push.setEnabled(ref.read(notificationSettingsProvider));
+  sync();
+  ref.listen<SessionState>(sessionProvider, (previous, current) => sync());
+  ref.listen<bool>(notificationSettingsProvider, (_, enabled) {
+    push.setEnabled(enabled);
+    sync();
   });
   ref.onDispose(push.dispose);
   return push;
