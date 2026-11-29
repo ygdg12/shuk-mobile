@@ -12,7 +12,7 @@ enum RealtimeStatus { idle, connecting, connected }
 
 /// The app's Socket.IO connections.
 ///
-/// The API exposes two chat namespaces, `/rooms` and `/dms`, each on its own
+/// The API exposes `/rooms`, `/dms` and `/notifications`, each on its own
 /// socket because the gateway authenticates the handshake rather than
 /// individual events. Three things make this more than `io()` and forget:
 ///
@@ -33,10 +33,13 @@ class RealtimeClient {
   final _dmReads = StreamController<Map<String, dynamic>>.broadcast();
   final _typingEvents = StreamController<Map<String, dynamic>>.broadcast();
   final _roomRequestEvents = StreamController<Map<String, dynamic>>.broadcast();
+  final _notificationEvents =
+      StreamController<Map<String, dynamic>>.broadcast();
   final _statusEvents = StreamController<RealtimeStatus>.broadcast();
 
   io.Socket? _rooms;
   io.Socket? _dms;
+  io.Socket? _notifications;
 
   final Set<String> _joinedRooms = <String>{};
   final Set<String> _joinedConversations = <String>{};
@@ -70,7 +73,11 @@ class RealtimeClient {
   ///
   /// Requests reach a member who is in no thread at all, which is why this
   /// rides the rooms namespace rather than any per-thread broadcast.
-  Stream<Map<String, dynamic>> get roomRequestEvents => _roomRequestEvents.stream;
+  Stream<Map<String, dynamic>> get roomRequestEvents =>
+      _roomRequestEvents.stream;
+
+  Stream<Map<String, dynamic>> get notificationEvents =>
+      _notificationEvents.stream;
 
   Stream<RealtimeStatus> get statusChanges => _statusEvents.stream;
 
@@ -84,7 +91,9 @@ class RealtimeClient {
   }
 
   void disconnect() {
-    if (!_wanted && _rooms == null && _dms == null) return;
+    if (!_wanted && _rooms == null && _dms == null && _notifications == null) {
+      return;
+    }
     _wanted = false;
     _recoveries = 0;
     _teardown();
@@ -151,6 +160,7 @@ class RealtimeClient {
     _dmReads.close();
     _typingEvents.close();
     _roomRequestEvents.close();
+    _notificationEvents.close();
     _statusEvents.close();
   }
 
@@ -172,19 +182,28 @@ class RealtimeClient {
       onRead: _dmReads.add,
       onTyping: _typingEvents.add,
     );
+    _notifications = _openNamespace(
+      '/notifications',
+      const <String>{},
+      onMessage: (_) {},
+      onNotification: _notificationEvents.add,
+    );
     _setStatus(RealtimeStatus.connecting);
   }
 
   void _teardown() {
     final oldRooms = _rooms;
     final oldDms = _dms;
+    final oldNotifications = _notifications;
     // Null out first: `dispose()` synchronously fires `disconnect`, and those
     // handlers must recognise the socket as stale instead of acting on a
     // connection this class has already given up on.
     _rooms = null;
     _dms = null;
+    _notifications = null;
     oldRooms?.dispose();
     oldDms?.dispose();
+    oldNotifications?.dispose();
   }
 
   io.Socket _openNamespace(
@@ -194,6 +213,7 @@ class RealtimeClient {
     void Function(Map<String, dynamic>)? onRead,
     void Function(Map<String, dynamic>)? onTyping,
     void Function(Map<String, dynamic>)? onRoomRequest,
+    void Function(Map<String, dynamic>)? onNotification,
   }) {
     final key = path == '/rooms' ? 'roomId' : 'conversationId';
     final socket = io.io(
@@ -215,7 +235,14 @@ class RealtimeClient {
           .build(),
     );
 
-    bool isCurrent() => identical(path == '/rooms' ? _rooms : _dms, socket);
+    bool isCurrent() => identical(
+      path == '/rooms'
+          ? _rooms
+          : path == '/dms'
+          ? _dms
+          : _notifications,
+      socket,
+    );
 
     socket.onConnect((_) {
       if (!isCurrent() || !_wanted) return;
@@ -271,6 +298,14 @@ class RealtimeClient {
         if (!isCurrent()) return;
         final map = asMap(data);
         if (map != null) onRoomRequest(map);
+      });
+    }
+
+    if (onNotification != null) {
+      socket.on('notification', (data) {
+        if (!isCurrent()) return;
+        final map = asMap(data);
+        if (map != null) onNotification(map);
       });
     }
 
@@ -331,9 +366,11 @@ class RealtimeClient {
       _setStatus(RealtimeStatus.idle);
       return;
     }
-    if ((_rooms?.connected ?? false) && (_dms?.connected ?? false)) {
+    if ((_rooms?.connected ?? false) &&
+        (_dms?.connected ?? false) &&
+        (_notifications?.connected ?? false)) {
       _setStatus(RealtimeStatus.connected);
-    } else if (_rooms != null || _dms != null) {
+    } else if (_rooms != null || _dms != null || _notifications != null) {
       _setStatus(RealtimeStatus.connecting);
     } else {
       _setStatus(RealtimeStatus.idle);

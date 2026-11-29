@@ -4,10 +4,14 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'core/formatting.dart';
 import 'core/push_notifications.dart';
 import 'core/realtime_client.dart';
 import 'core/theme.dart';
 import 'features/auth/session.dart';
+import 'features/notifications/notification_routes.dart';
+import 'features/notifications/notifications_controller.dart';
+import 'features/notifications/notifications_repository.dart';
 import 'router/app_router.dart';
 
 class ShukApp extends ConsumerStatefulWidget {
@@ -20,70 +24,81 @@ class ShukApp extends ConsumerStatefulWidget {
 class _ShukAppState extends ConsumerState<ShukApp> {
   final _messengerKey = GlobalKey<ScaffoldMessengerState>();
   StreamSubscription<RemoteMessage>? _pushSub;
+  StreamSubscription<RemoteMessage>? _openedSub;
 
   @override
   void initState() {
     super.initState();
     final push = ref.read(pushNotificationsProvider);
-    // Watch the sender so a foreground push can be surfaced as a banner: the
-    // OS only renders notifications itself while the app is backgrounded.
     _pushSub = push.messages.listen(_showPush);
-    // A push tapped while the app was backgrounded opens its own screen.
-    FirebaseMessaging.onMessageOpenedApp.listen((message) {
-      _openFromPush(message.data);
+    _openedSub = FirebaseMessaging.onMessageOpenedApp.listen((message) {
+      unawaited(_openFromPush(message.data));
     });
-    // A push that launched the app from a terminated state. Delayed a tick so
-    // the session restore and initial redirect settle first; degrades quietly
-    // if the member has signed back out.
     unawaited(
       push.initialMessage().then((message) async {
         if (message == null) return;
-        await Future<void>.delayed(const Duration(milliseconds: 400));
-        _openFromPush(message.data);
+        await ref.read(sessionProvider.notifier).restored;
+        unawaited(_openFromPush(message.data));
       }),
     );
   }
 
-  void _openFromPush(Map<String, dynamic> data) {
+  Future<void> _openFromPush(Map<String, dynamic> data) async {
     if (!mounted) return;
-    if (!ref.read(sessionProvider).isRegistered) return;
-    final route = _routeFromPush(data);
-    if (route == null) return;
+    await ref.read(sessionProvider.notifier).restored;
+    if (!mounted || !ref.read(sessionProvider).isRegistered) return;
+    final route = await _routeFromPush(data);
+    final id = data['notificationId'] as String?;
+    if (id != null) {
+      unawaited(ref.read(notificationsProvider.notifier).markRead(id));
+    }
+    unawaited(ref.read(notificationsProvider.notifier).refresh());
+    if (!mounted || route == null) return;
     ref.read(routerProvider).push(route);
   }
 
-  /// Mirrors the row-tap mapping in notifications_screen.dart. The push payload
-  /// only ever carries string ids, so room invites fall back to the room.
-  static String? _routeFromPush(Map<String, dynamic> data) {
+  Future<String?> _routeFromPush(Map<String, dynamic> data) async {
     final type = data['type'] as String? ?? '';
-    switch (type) {
-      case 'comment_reply':
-      case 'post_comment':
-        final postId = data['postId'] as String?;
-        return postId == null ? null : '/posts/$postId';
-      case 'dm_message':
-        final conversationId = data['conversationId'] as String?;
-        return conversationId == null ? null : '/chats/dm/$conversationId';
-      case 'room_invite':
-        final roomId = data['roomId'] as String?;
-        return roomId == null ? null : '/chats/room/$roomId';
-      default:
-        return null;
+    final direct = routeForNotification(type, payloadFromPush(data));
+    if (direct != null) return direct;
+
+    final id = data['notificationId'] as String?;
+    if (id == null) return '/notifications';
+    try {
+      final notification = await ref
+          .read(notificationsRepositoryProvider)
+          .get(id);
+      return routeForNotification(
+            notification['type'] as String? ?? type,
+            asMap(notification['payload']) ?? const {},
+          ) ??
+          '/notifications';
+    } catch (_) {
+      return '/notifications';
     }
   }
 
   @override
   void dispose() {
     _pushSub?.cancel();
+    _openedSub?.cancel();
     super.dispose();
   }
 
   void _showPush(RemoteMessage message) {
+    unawaited(ref.read(notificationsProvider.notifier).refresh());
     final notification = message.notification;
     final text = notification?.title ?? message.data['type'] as String?;
     if (text == null) return;
     _messengerKey.currentState?.showSnackBar(
-      SnackBar(content: Text(text), duration: const Duration(seconds: 4)),
+      SnackBar(
+        content: Text(text),
+        duration: const Duration(seconds: 5),
+        action: SnackBarAction(
+          label: 'Open',
+          onPressed: () => unawaited(_openFromPush(message.data)),
+        ),
+      ),
     );
   }
 
@@ -103,7 +118,9 @@ class _ShukAppState extends ConsumerState<ShukApp> {
       scaffoldMessengerKey: _messengerKey,
       title: 'Shuk',
       debugShowCheckedModeBanner: false,
-      theme: buildTheme(palette.isDark ? palette.withBrightness(Brightness.light) : palette),
+      theme: buildTheme(
+        palette.isDark ? palette.withBrightness(Brightness.light) : palette,
+      ),
       darkTheme: buildDarkTheme(palette),
       themeMode: palette.isDark ? ThemeMode.dark : themeMode,
       routerConfig: router,

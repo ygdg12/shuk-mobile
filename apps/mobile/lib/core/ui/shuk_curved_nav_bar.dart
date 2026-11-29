@@ -12,11 +12,13 @@ class ShukNavItem {
     required this.icon,
     required this.selectedIcon,
     required this.label,
+    this.badge = 0,
   });
 
   final IconData icon;
   final IconData selectedIcon;
   final String label;
+  final int badge;
 }
 
 /// Exact Image 4 animated bottom navigation bar:
@@ -178,7 +180,8 @@ class _ShukCurvedNavBarState extends State<ShukCurvedNavBar>
                           child: Container(
                             decoration: BoxDecoration(
                               color: isDark
-                                  ? const Color(0xFF29272B).withValues(alpha: 0.85)
+                                  ? const Color(0xFF29272B)
+                                        .withValues(alpha: 0.85)
                                   : Colors.white.withValues(alpha: 0.82),
                               border: Border(
                                 top: BorderSide(
@@ -275,11 +278,24 @@ class _ShukCurvedNavBarState extends State<ShukCurvedNavBar>
                                 child: isSelected
                                     ? const SizedBox.shrink()
                                     : Center(
-                                        child: Icon(
-                                          item.icon,
-                                          size: 23,
-                                          color: widget.inactiveColor,
-                                        ),
+                                        child: item.badge > 0
+                                            ? Badge(
+                                                label: Text(
+                                                  item.badge > 99
+                                                      ? '99+'
+                                                      : '${item.badge}',
+                                                ),
+                                                child: Icon(
+                                                  item.icon,
+                                                  size: 23,
+                                                  color: widget.inactiveColor,
+                                                ),
+                                              )
+                                            : Icon(
+                                                item.icon,
+                                                size: 23,
+                                                color: widget.inactiveColor,
+                                              ),
                                       ),
                               ),
                               const SizedBox(height: 6),

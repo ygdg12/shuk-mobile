@@ -28,6 +28,7 @@ import '../features/users/screens/edit_profile_screen.dart';
 import '../features/users/screens/settings_screen.dart';
 import '../features/users/screens/user_profile_screen.dart';
 import '../features/search/screens/search_screen.dart';
+import '../features/notifications/notifications_controller.dart';
 import '../features/notifications/screens/notifications_screen.dart';
 
 /// Routes that only make sense while signed out. Everyone else may browse.
@@ -249,7 +250,7 @@ final routerProvider = Provider<GoRouter>((ref) {
 });
 
 /// Bottom navigation shell holding the five top-level destinations.
-class _AppShell extends StatelessWidget {
+class _AppShell extends ConsumerWidget {
   const _AppShell({required this.shell});
 
   final StatefulNavigationShell shell;
@@ -260,14 +261,17 @@ class _AppShell extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final unread = ref.watch(
+      notificationsProvider.select((state) => state.unreadCount),
+    );
     return Scaffold(
       body: shell,
       extendBody: true,
       bottomNavigationBar: ShukCurvedNavBar(
         currentIndex: shell.currentIndex,
         onTap: _go,
-        items: const [
+        items: [
           ShukNavItem(
             icon: Icons.home_outlined,
             selectedIcon: Icons.home_rounded,
@@ -277,6 +281,7 @@ class _AppShell extends StatelessWidget {
             icon: Icons.mark_chat_unread_outlined,
             selectedIcon: Icons.mark_chat_unread_rounded,
             label: 'Inbox',
+            badge: unread,
           ),
           ShukNavItem(
             icon: Icons.search_outlined,

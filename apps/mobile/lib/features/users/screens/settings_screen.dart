@@ -6,6 +6,7 @@ import '../../../core/theme.dart';
 import '../../../core/ui/shuk_back_button.dart';
 import '../../../core/ui/user_avatar.dart';
 import '../../auth/session.dart';
+import '../../notifications/notification_settings.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -15,7 +16,6 @@ class SettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
-  bool _notificationsEnabled = true;
   String _selectedLanguage = 'English';
 
   Future<void> _logout() async {
@@ -139,7 +139,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
             decoration: BoxDecoration(
               color: isDark ? ShukColors.surfaceDark : Colors.white,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(24),
+              ),
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withValues(alpha: 0.25),
@@ -157,7 +159,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     width: 44,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.2),
+                      color: (isDark ? Colors.white : Colors.black).withValues(
+                        alpha: 0.2,
+                      ),
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -169,7 +173,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF8B6FA8).withValues(alpha: 0.15),
+                          color: const Color(0xFF8B6FA8)
+                              .withValues(alpha: 0.15),
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(
@@ -215,11 +220,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     padding: const EdgeInsets.all(16),
                     gridDelegate:
                         const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      childAspectRatio: 2.1,
-                      crossAxisSpacing: 10,
-                      mainAxisSpacing: 10,
-                    ),
+                          crossAxisCount: 2,
+                          childAspectRatio: 2.1,
+                          crossAxisSpacing: 10,
+                          mainAxisSpacing: 10,
+                        ),
                     itemCount: appPalettes.length,
                     itemBuilder: (context, index) {
                       final palette = appPalettes[index];
@@ -246,8 +251,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 color: isSelected
                                     ? palette.primary
                                     : (isDark
-                                        ? const Color(0xFF3E3C42)
-                                        : ShukColors.line),
+                                          ? const Color(0xFF3E3C42)
+                                          : ShukColors.line),
                                 width: isSelected ? 2.5 : 1,
                               ),
                               boxShadow: isSelected
@@ -290,8 +295,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                   child: Column(
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.center,
+                                    mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
                                       Text(
                                         palette.label,
@@ -551,7 +555,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
             ),
             const SizedBox(height: 14),
-                  Text(
+            Text(
               '© 2026 Shuk. All rights reserved.',
               style: TextStyle(fontSize: 12, color: ShukColors.inkFaint),
             ),
@@ -570,6 +574,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(sessionProvider);
+    final notificationsEnabled = ref.watch(notificationSettingsProvider);
     final themeName = ref.watch(selectedThemeProvider);
     final themeLabel =
         paletteByName(themeName)?.label ?? appPalettes.first.label;
@@ -723,11 +728,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     icon: Icons.notifications_none_rounded,
                     title: 'Notifications',
                     trailing: Switch(
-                      value: _notificationsEnabled,
+                      value: notificationsEnabled,
                       activeTrackColor: const Color(0xFF91AD9B),
                       activeThumbColor: Colors.white,
                       onChanged: (v) {
-                        setState(() => _notificationsEnabled = v);
+                        ref
+                            .read(notificationSettingsProvider.notifier)
+                            .setEnabled(v);
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                             content: Text(
@@ -904,12 +911,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           // Log Out button matching reference
           OutlinedButton.icon(
             onPressed: _confirmLogout,
-            icon:       Icon(
+            icon: Icon(
               Icons.logout_rounded,
               size: 18,
               color: ShukColors.negative,
             ),
-            label:       Text(
+            label: Text(
               'Log Out',
               style: TextStyle(
                 color: ShukColors.negative,
@@ -919,10 +926,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
             style: OutlinedButton.styleFrom(
               minimumSize: const Size.fromHeight(52),
-              side:       BorderSide(
-                color: ShukColors.negativeBorder,
-                width: 1.5,
-              ),
+              side: BorderSide(color: ShukColors.negativeBorder, width: 1.5),
               shape: const RoundedRectangleBorder(
                 borderRadius: ShukRadius.field,
               ),

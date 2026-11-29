@@ -82,6 +82,7 @@ class NotificationsController extends StateNotifier<NotificationsState> {
     }
 
     final previous = state.items;
+    final previousCount = state.unreadCount;
     final wasUnread = previous[index]['readAt'] == null;
     final updated = List<Map<String, dynamic>>.from(previous);
     updated[index] = <String, dynamic>{
@@ -98,10 +99,7 @@ class NotificationsController extends StateNotifier<NotificationsState> {
     try {
       await _repo.markRead(id);
     } catch (e) {
-      state = state.copyWith(
-        items: previous,
-        unreadCount: state.unreadCount + (wasUnread ? 1 : 0),
-      );
+      state = state.copyWith(items: previous, unreadCount: previousCount);
     }
   }
 
@@ -206,12 +204,12 @@ final notificationsProvider =
         events,
         ref.read(sessionProvider).isRegistered,
       );
-  ref.listen<SessionState>(sessionProvider, (previous, next) {
-    if (!next.isRegistered && previous?.isRegistered == true) {
-      controller.reset();
-    } else if (next.isRegistered && previous?.isRegistered != true) {
-      unawaited(controller.refresh());
-    }
-  });
-  return controller;
-});
+      ref.listen<SessionState>(sessionProvider, (previous, next) {
+        if (!next.isRegistered && previous?.isRegistered == true) {
+          controller.reset();
+        } else if (next.isRegistered && previous?.isRegistered != true) {
+          unawaited(controller.refresh());
+        }
+      });
+      return controller;
+    });
