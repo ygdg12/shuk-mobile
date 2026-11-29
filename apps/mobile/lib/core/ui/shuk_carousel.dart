@@ -116,7 +116,14 @@ class _ShukCarouselState extends State<ShukCarousel> {
               setState(() => _index = i);
               _schedule();
             },
-            itemBuilder: (context, i) => _SlideCard(slide: widget.slides[i]),
+            itemBuilder: (context, i) {
+              final slide = widget.slides[i];
+              final colorKey = slide.colors.map((c) => c.toARGB32()).join('_');
+              return _SlideCard(
+                key: ValueKey('${slide.title}_$colorKey'),
+                slide: slide,
+              );
+            },
           ),
         ),
         const SizedBox(height: 11),
@@ -128,7 +135,7 @@ class _ShukCarouselState extends State<ShukCarousel> {
 }
 
 class _SlideCard extends StatelessWidget {
-  const _SlideCard({required this.slide});
+  const _SlideCard({super.key, required this.slide});
 
   final ShukCarouselSlide slide;
 

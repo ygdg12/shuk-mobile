@@ -13,12 +13,14 @@ class ShukPillTabs extends StatelessWidget {
     required this.selected,
     required this.onChanged,
     this.icons,
+    this.badges,
   });
 
   final List<String> labels;
   final int selected;
   final ValueChanged<int> onChanged;
   final List<IconData>? icons;
+  final List<int>? badges;
 
   @override
   Widget build(BuildContext context) {
@@ -89,6 +91,31 @@ class ShukPillTabs extends StatelessWidget {
                             ),
                           ),
                         ),
+                        if (badges != null &&
+                            i < badges!.length &&
+                            badges![i] > 0) ...[
+                          const SizedBox(width: 5),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 1.5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: i == selected
+                                  ? Colors.white.withValues(alpha: 0.28)
+                                  : Theme.of(context).colorScheme.primary,
+                              borderRadius: ShukRadius.pill,
+                            ),
+                            child: Text(
+                              badges![i] > 99 ? '99+' : '${badges![i]}',
+                              style: const TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),

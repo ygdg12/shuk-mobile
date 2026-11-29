@@ -112,11 +112,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     context.push('/notifications');
   }
 
-  /// The hero slides shown under the app bar. When the admin portal has
-  /// published ads they take over the carousel (image, caption, per-slide
-  /// duration and optional tap-through URL); otherwise a branded default set
-  /// keeps the strip alive.
-  List<ShukCarouselSlide> _slides(BuildContext context) {
+  /// The hero slides shown under the app bar. Dynamically colored according
+  /// to the active theme palette so theme changes update instantly.
+  List<ShukCarouselSlide> _slides(BuildContext context, ShukPalette palette) {
+    final primary = palette.brand;
+    final secondary = palette.brandDark;
+    final tertiary = Theme.of(context).colorScheme.secondary;
+
     if (_ads.isNotEmpty) {
       return _ads.map((ad) {
         final link = ad.linkUrl;
@@ -127,7 +129,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ? ad.subtitle!
               : 'Tap for details',
           icon: Icons.campaign_outlined,
-          colors:       [ShukColors.brand, ShukColors.brandDark],
+          colors: [primary, secondary],
           imageUrl: ad.imageUrl,
           duration: Duration(seconds: ad.durationSeconds),
           onTap: link == null || link.isEmpty
@@ -146,7 +148,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         title: "You're not alone 💜",
         subtitle: 'Talk. Heal. Grow with Shuk.',
         icon: Icons.favorite_rounded,
-        colors: const [Color(0xFF91AD9B), Color(0xFF344B40)],
+        colors: [primary, secondary],
         ctaText: 'Join Now',
         onTap: () => context.go('/communities'),
       ),
@@ -155,7 +157,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         title: 'Take a break\nYou deserve it. 💜',
         subtitle: 'Start small. Find your daily peace.',
         icon: Icons.spa_rounded,
-        colors: const [Color(0xFF91AD9B), Color(0xFFD4C2EA)],
+        colors: [secondary, primary.withValues(alpha: 0.85)],
         ctaText: 'Start Journaling',
         onTap: () => context.go('/communities'),
       ),
@@ -164,7 +166,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         title: 'Find your peace',
         subtitle: 'Explore communities built around what you love.',
         icon: Icons.explore_outlined,
-        colors: const [Color(0xFF91AD9B), Color(0xFF91AD9B)],
+        colors: [primary, tertiary],
         ctaText: 'Explore',
         onTap: () => context.go('/communities'),
       ),
@@ -174,6 +176,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(sessionProvider);
+    final themeName = ref.watch(selectedThemeProvider);
+    ref.watch(themeModeProvider);
+    final palette = paletteByName(themeName) ?? appPalettes.first;
     // The first load can finish before a signup restores its session. Reload as
     // soon as the account changes so a new member gets their personalised feed.
     ref.listen(sessionProvider.select((s) => s.username), (_, _) => _load());
@@ -194,7 +199,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 padding: const EdgeInsets.all(1.5),
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  border: Border.all(color: ShukColors.brand, width: 1.5),
+                  border: Border.all(color: palette.brand, width: 1.5),
                 ),
                 child: UserAvatar(
                   username: session.isGuest ? 'guest' : session.username,
@@ -209,7 +214,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       body: Column(
         children: [
           const SizedBox(height: 8),
-          ShukCarousel(slides: _slides(context)),
+          ShukCarousel(
+            key: ValueKey('carousel_${palette.name}_${Theme.of(context).brightness}'),
+            slides: _slides(context, palette),
+          ),
           _QuickPostBar(
             onTap: () {
               if (!requireRegistered(context, session, action: 'create a post')) {

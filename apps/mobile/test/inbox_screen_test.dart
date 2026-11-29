@@ -36,6 +36,17 @@ class _FakeChatRepository extends ChatRepository {
       };
 
   @override
+  Future<List<Map<String, dynamic>>> listRooms() async => [
+        {
+          'roomId': 'room_abc',
+          'name': 'Design Explorers',
+          'description': 'A room for design chats',
+          'role': 'owner',
+          'isPrivate': true,
+        },
+      ];
+
+  @override
   Future<List<Map<String, dynamic>>> listConversations() async => [
         {
           'id': 'conv1',
@@ -151,5 +162,31 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, 'Decline'));
     await tester.pumpAndSettle();
     expect(chat.declined, 'req1');
+  });
+
+  testWidgets('switching to Rooms tab displays room requests and rooms user is in', (
+    tester,
+  ) async {
+    final chat = _FakeChatRepository();
+    await _pumpInbox(tester, chat);
+
+    // Switch to Rooms tab
+    await tester.tap(find.text('Rooms'));
+    await tester.pumpAndSettle();
+
+    // Verifies pending room requests are shown on Rooms tab
+    expect(find.text('ROOM REQUESTS'), findsOneWidget);
+    expect(find.text('u/alice'), findsOneWidget);
+
+    // Verifies user's rooms section is shown
+    expect(find.text('ROOMS'), findsOneWidget);
+    expect(find.text('Design Explorers'), findsOneWidget);
+    expect(find.text('A room for design chats'), findsOneWidget);
+    expect(find.text('Owner'), findsOneWidget);
+
+    // Tapping on a room opens that room
+    await tester.tap(find.text('Design Explorers'));
+    await tester.pumpAndSettle();
+    expect(find.text('room-open'), findsOneWidget);
   });
 }

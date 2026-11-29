@@ -13,11 +13,15 @@ import '../../../core/ui/shuk_pill_tabs.dart';
 import '../../../core/ui/shuk_skeleton.dart';
 import '../../../core/ui/states.dart';
 import '../../../core/ui/user_avatar.dart';
-import '../../notifications/screens/notifications_screen.dart';
+import '../../notifications/notifications_controller.dart';
 import '../chat_repository.dart';
 
-/// The app's inbox screen. Shows pending room requests at the top, followed by
-/// the user's active direct message conversations, with notifications in tab 1.
+/// The app's inbox screen.
+///
+/// Tab 0: Active direct message conversations, with quick room request alerts.
+/// Tab 1: Rooms — shows room requests waiting for approval at the top,
+///        followed by all the rooms the member is in.
+/// Notifications are directly accessible from the AppBar badge icon.
 class InboxScreen extends ConsumerStatefulWidget {
   const InboxScreen({super.key});
 
@@ -26,22 +30,24 @@ class InboxScreen extends ConsumerStatefulWidget {
 }
 
 class _InboxScreenState extends ConsumerState<InboxScreen> {
-  static const _tabs = ['Messages', 'Notifications'];
+  static const _tabs = ['Messages', 'Rooms'];
   static const _tabIcons = [
     Icons.mark_chat_unread_outlined,
-    Icons.notifications_none_rounded,
+    Icons.meeting_room_outlined,
   ];
 
   int _tab = 0;
   List<Map<String, dynamic>> _incoming = [];
   List<Map<String, dynamic>> _outgoing = [];
   List<Map<String, dynamic>> _conversations = [];
+  List<Map<String, dynamic>> _rooms = [];
   bool _loading = true;
   String? _error;
   String? _busyRequestId;
 
   StreamSubscription<Map<String, dynamic>>? _requestEvents;
   StreamSubscription<Map<String, dynamic>>? _messageEvents;
+  StreamSubscription<Map<String, dynamic>>? _roomEvents;
 
   @override
   void initState() {
@@ -50,12 +56,14 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     final realtime = ref.read(realtimeProvider);
     _requestEvents = realtime.roomRequestEvents.listen((_) => _load());
     _messageEvents = realtime.dmEvents.listen((_) => _load());
+    _roomEvents = realtime.roomEvents.listen((_) => _load());
   }
 
   @override
   void dispose() {
     _requestEvents?.cancel();
     _messageEvents?.cancel();
+    _roomEvents?.cancel();
     super.dispose();
   }
 
@@ -69,6 +77,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
       final results = await Future.wait<Object>([
         repo.listRoomRequests(),
         repo.listConversations().catchError((_) => <Map<String, dynamic>>[]),
+        repo.listRooms().catchError((_) => <Map<String, dynamic>>[]),
       ]);
       if (!mounted) return;
       final reqMap = asMap(results[0]) ?? const {};
@@ -76,6 +85,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
         _incoming = asMapList(reqMap['incoming']);
         _outgoing = asMapList(reqMap['outgoing']);
         _conversations = asMapList(results[1]);
+        _rooms = asMapList(results[2]);
       });
     } catch (e) {
       if (!mounted) return;
@@ -228,21 +238,230 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     }
   }
 
+  Future<void> _showJoinSheet(BuildContext context) async {
+    final controller = TextEditingController();
+    final messenger = ScaffoldMessenger.of(context);
+
+    final submitted = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.only(
+          left: 20,
+          right: 20,
+          top: 20,
+          bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Join a room', style: Theme.of(ctx).textTheme.titleLarge),
+            const SizedBox(height: 4),
+            Text(
+              'Paste the invite link or token you were given.',
+              style: Theme.of(ctx).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 18),
+            TextField(
+              controller: controller,
+              autofocus: true,
+              autocorrect: false,
+              keyboardType: TextInputType.url,
+              decoration: const InputDecoration(
+                labelText: 'Invite link or token',
+              ),
+            ),
+            const SizedBox(height: 20),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Join'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (submitted != true) return;
+    final raw = controller.text.trim();
+    if (raw.isEmpty) return;
+
+    try {
+      final room = await ref
+          .read(chatRepositoryProvider)
+          .joinRoom(inviteTokenFrom(raw));
+      if (!context.mounted) return;
+      final roomId = room['roomId'] ?? room['id'];
+      if (roomId != null) {
+        await context.push('/chats/room/$roomId', extra: room);
+      }
+      if (mounted) _load();
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(describeError(e, fallback: 'Could not join the room')),
+        ),
+      );
+    }
+  }
+
+  Future<void> _showCreateRoomSheet(BuildContext context) async {
+    final usernameController = TextEditingController();
+    final nameController = TextEditingController();
+    final descController = TextEditingController();
+    final messenger = ScaffoldMessenger.of(context);
+
+    var isPrivate = true;
+
+    final submitted = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) => Padding(
+          padding: EdgeInsets.only(
+            left: 20,
+            right: 20,
+            top: 20,
+            bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('New room', style: Theme.of(ctx).textTheme.titleLarge),
+              const SizedBox(height: 4),
+              Text(
+                'Pick who you want it with — they have to approve before the room is created.',
+                style: Theme.of(ctx).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 18),
+              TextField(
+                controller: usernameController,
+                autofocus: true,
+                autocorrect: false,
+                decoration: const InputDecoration(
+                  labelText: 'Username',
+                  prefixText: '@',
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: nameController,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(labelText: 'Room name'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: descController,
+                maxLines: 2,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  labelText: 'Description (optional)',
+                ),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Private room'),
+                subtitle: const Text('Only invited people can participate'),
+                value: isPrivate,
+                onChanged: (v) => setSheetState(() => isPrivate = v),
+              ),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Send request'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (submitted != true) return;
+    final username = usernameController.text.trim().replaceAll('@', '');
+    final name = nameController.text.trim();
+    if (username.isEmpty) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Enter who you want to invite')),
+      );
+      return;
+    }
+    if (name.isEmpty) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Name the room')),
+      );
+      return;
+    }
+
+    try {
+      await ref.read(chatRepositoryProvider).createRoomRequest(
+            username: username,
+            name: name,
+            description: descController.text.trim(),
+            isPrivate: isPrivate,
+          );
+      if (!mounted) return;
+      await _load();
+      messenger.showSnackBar(
+        SnackBar(content: Text('Request sent to @$username')),
+      );
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            describeError(e, fallback: 'Could not send the room request'),
+          ),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final unread = ref.watch(
+      notificationsProvider.select((s) => s.unreadCount),
+    );
+    final themeColor = Theme.of(context).colorScheme.primary;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Inbox'),
         actions: [
+          if (_tab == 0)
+            IconButton(
+              tooltip: 'New conversation',
+              icon: const Icon(Icons.edit_note_rounded, size: 26),
+              onPressed: () => _showStartDmSheet(context),
+            )
+          else ...[
+            IconButton(
+              tooltip: 'Join with invite',
+              icon: const Icon(Icons.link_outlined),
+              onPressed: () => _showJoinSheet(context),
+            ),
+            IconButton(
+              tooltip: 'Create room',
+              icon: const Icon(Icons.add_rounded),
+              onPressed: () => _showCreateRoomSheet(context),
+            ),
+          ],
           IconButton(
-            tooltip: 'New conversation',
-            icon: const Icon(Icons.edit_note_rounded, size: 26),
-            onPressed: () => _showStartDmSheet(context),
-          ),
-          IconButton(
-            tooltip: 'Rooms',
-            icon: const Icon(Icons.meeting_room_outlined),
-            onPressed: () => context.push('/chats'),
+            tooltip: 'Notifications',
+            icon: unread > 0
+                ? Badge(
+                    backgroundColor: themeColor,
+                    textColor: Colors.white,
+                    label: Text(
+                      unread > 99 ? '99+' : '$unread',
+                      style: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    child: const Icon(Icons.notifications_none_rounded),
+                  )
+                : const Icon(Icons.notifications_none_rounded),
+            onPressed: () => context.push('/notifications'),
           ),
           const SizedBox(width: 4),
         ],
@@ -252,11 +471,12 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
           ShukPillTabs(
             labels: _tabs,
             icons: _tabIcons,
+            badges: [0, _incoming.length],
             selected: _tab,
             onChanged: (index) => setState(() => _tab = index),
           ),
           const Divider(height: 1),
-          Expanded(child: _tab == 0 ? _inboxTab() : const NotificationsView()),
+          Expanded(child: _tab == 0 ? _inboxTab() : _roomsTab()),
         ],
       ),
     );
@@ -285,13 +505,14 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     }
 
     final hasRequests = _incoming.isNotEmpty || _outgoing.isNotEmpty;
+    final themeColor = Theme.of(context).colorScheme.primary;
 
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
         padding: const EdgeInsets.only(top: 12, bottom: 110),
         children: [
-          // 1. Room requests section AT THE TOP
+          // Room requests section at the top
           if (hasRequests) ...[
             ShukHeroPanel(
               eyebrow: 'ROOM REQUESTS',
@@ -299,8 +520,8 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
               subtitle: _incoming.isEmpty
                   ? 'Waiting on others to approve your requests.'
                   : '${_incoming.length} '
-                        '${_incoming.length == 1 ? 'person is' : 'people are'} '
-                        'waiting for your answer.',
+                      '${_incoming.length == 1 ? 'person is' : 'people are'} '
+                      'waiting for your answer.',
               icon: Icons.mark_chat_unread_outlined,
             ),
             if (_incoming.isNotEmpty) ...[
@@ -328,9 +549,9 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
             const Divider(height: 1, indent: 16, endIndent: 16),
           ],
 
-          // 2. Direct Messages / Inbox Conversations below Room Requests
+          // Direct Messages / Inbox Conversations below Room Requests
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 14, 12, 6),
             child: Row(
               children: [
                 Text(
@@ -350,7 +571,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                       vertical: 2,
                     ),
                     decoration: BoxDecoration(
-                      color: ShukColors.brandSoft,
+                      color: themeColor.withValues(alpha: 0.14),
                       borderRadius: ShukRadius.pill,
                     ),
                     child: Text(
@@ -358,7 +579,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
-                        color: ShukColors.brand,
+                        color: themeColor,
                       ),
                     ),
                   ),
@@ -366,12 +587,12 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                 const Spacer(),
                 TextButton.icon(
                   onPressed: () => _showStartDmSheet(context),
-                  icon: const Icon(Icons.edit_note_rounded, size: 18),
+                  icon: const Icon(Icons.edit_note_rounded, size: 17),
                   label: const Text('New message'),
                   style: TextButton.styleFrom(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
+                      horizontal: 6,
+                      vertical: 2,
                     ),
                     visualDensity: VisualDensity.compact,
                   ),
@@ -385,7 +606,8 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
               child: EmptyState(
                 icon: Icons.chat_bubble_outline_rounded,
                 title: 'No conversations yet',
-                message: 'Start a private conversation with someone by their username.',
+                message:
+                    'Start a private conversation with someone by their username.',
                 action: FilledButton.icon(
                   onPressed: () => _showStartDmSheet(context),
                   icon: const Icon(Icons.add_rounded, size: 18),
@@ -412,6 +634,272 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     );
   }
 
+  Widget _roomsTab() {
+    if (_loading &&
+        _rooms.isEmpty &&
+        _incoming.isEmpty &&
+        _outgoing.isEmpty) {
+      return ListView(
+        padding: const EdgeInsets.only(top: 12, bottom: 110),
+        children: const [
+          ShukPanelSkeleton(height: 120),
+          ShukPanelSkeleton(height: 96),
+          ShukPanelSkeleton(height: 82),
+          ShukPanelSkeleton(height: 82),
+        ],
+      );
+    }
+    if (_error != null &&
+        _rooms.isEmpty &&
+        _incoming.isEmpty &&
+        _outgoing.isEmpty) {
+      return ErrorView(message: _error!, onRetry: _load);
+    }
+
+    final hasRequests = _incoming.isNotEmpty || _outgoing.isNotEmpty;
+    final themeColor = Theme.of(context).colorScheme.primary;
+
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.only(top: 12, bottom: 110),
+        children: [
+          // Room requests at the top of the Rooms tab
+          if (hasRequests) ...[
+            ShukHeroPanel(
+              eyebrow: 'ROOM REQUESTS',
+              title: 'Pending requests',
+              subtitle: _incoming.isEmpty
+                  ? 'Waiting on others to approve your requests.'
+                  : '${_incoming.length} '
+                      '${_incoming.length == 1 ? 'person is' : 'people are'} '
+                      'waiting for your answer.',
+              icon: Icons.meeting_room_outlined,
+            ),
+            if (_incoming.isNotEmpty) ...[
+              const _SectionLabel(label: 'Needs your answer', accent: true),
+              for (final request in _incoming)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                  child: _IncomingRequestCard(
+                    request: request,
+                    busy: _busyRequestId == request['id'],
+                    onAccept: () => _accept(request),
+                    onDecline: () => _decline(request),
+                  ),
+                ),
+            ],
+            if (_outgoing.isNotEmpty) ...[
+              const _SectionLabel(label: 'Waiting on others'),
+              for (final request in _outgoing)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                  child: _OutgoingRequestCard(request: request),
+                ),
+            ],
+            const SizedBox(height: 12),
+            const Divider(height: 1, indent: 16, endIndent: 16),
+          ],
+
+          // Rooms list section
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 12, 6),
+            child: Row(
+              children: [
+                Text(
+                  'ROOMS',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.7,
+                    color: ShukColors.inkMuted,
+                  ),
+                ),
+                if (_rooms.isNotEmpty) ...[
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: themeColor.withValues(alpha: 0.14),
+                      borderRadius: ShukRadius.pill,
+                    ),
+                    child: Text(
+                      '${_rooms.length}',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: themeColor,
+                      ),
+                    ),
+                  ),
+                ],
+                const Spacer(),
+                TextButton.icon(
+                  onPressed: () => _showCreateRoomSheet(context),
+                  icon: const Icon(Icons.add_rounded, size: 17),
+                  label: const Text('Create room'),
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          if (_rooms.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
+              child: EmptyState(
+                icon: Icons.meeting_room_outlined,
+                title: 'No rooms yet',
+                message:
+                    'Ask someone to approve a new room, or join with an invite link.',
+                action: FilledButton.icon(
+                  onPressed: () => _showCreateRoomSheet(context),
+                  icon: const Icon(Icons.add_rounded, size: 18),
+                  label: const Text('Create a room'),
+                ),
+              ),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: ShukPanel(
+                child: Column(
+                  children: [
+                    for (var i = 0; i < _rooms.length; i++) ...[
+                      if (i > 0) const Divider(height: 1, indent: 74),
+                      _roomTile(_rooms[i]),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _roomTile(Map<String, dynamic> room) {
+    final name = room['name'] as String? ?? 'Room';
+    final description = (room['description'] as String? ?? '').trim();
+    final isOwner = room['role'] == 'owner';
+    final isPrivate = room['isPrivate'] == true;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final themeColor = Theme.of(context).colorScheme.primary;
+
+    return InkWell(
+      onTap: () async {
+        await context.push('/chats/room/${room['roomId']}', extra: room);
+        if (mounted) _load();
+      },
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        child: Row(
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: themeColor.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(15),
+                border: Border.all(
+                  color: themeColor.withValues(alpha: 0.22),
+                ),
+              ),
+              child: Icon(
+                Icons.meeting_room_outlined,
+                color: themeColor,
+                size: 24,
+              ),
+            ),
+            const SizedBox(width: 13),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: isDark ? Colors.white : ShukColors.ink,
+                          ),
+                        ),
+                      ),
+                      if (isPrivate) ...[
+                        const SizedBox(width: 5),
+                        Icon(
+                          Icons.lock_outline_rounded,
+                          size: 13,
+                          color: ShukColors.inkFaint,
+                        ),
+                      ],
+                      if (isOwner) ...[
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 1.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: ShukColors.warningSoft,
+                            borderRadius: ShukRadius.pill,
+                          ),
+                          child: Text(
+                            'Owner',
+                            style: TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w800,
+                              color: ShukColors.warning,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    description.isNotEmpty
+                        ? description
+                        : 'Tap to enter room',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: isDark
+                          ? const Color(0xFFB9B4BF)
+                          : ShukColors.inkMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 4),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: 18,
+              color: isDark ? const Color(0xFFB9B4BF) : ShukColors.inkFaint,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _conversationTile(Map<String, dynamic> conversation) {
     final peer = asMap(conversation['peer']) ?? const {};
     final username = peer['username'] as String?;
@@ -419,6 +907,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     final lastAt = conversation['lastMessageAt'] as String?;
     final lastMsg = (conversation['lastMessage'] as String? ?? '').trim();
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final themeColor = Theme.of(context).colorScheme.primary;
 
     return InkWell(
       onTap: () async {
@@ -467,8 +956,8 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                           lastMsg.isNotEmpty
                               ? lastMsg
                               : (lastAt == null
-                                    ? 'No messages yet'
-                                    : 'Tap to view conversation'),
+                                  ? 'No messages yet'
+                                  : 'Tap to view conversation'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -484,7 +973,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                         width: 8,
                         height: 8,
                         decoration: BoxDecoration(
-                          color: ShukColors.brand,
+                          color: themeColor,
                           shape: BoxShape.circle,
                         ),
                       ),
@@ -514,6 +1003,7 @@ class _SectionLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final themeColor = Theme.of(context).colorScheme.primary;
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 6),
       child: Text(
@@ -522,7 +1012,7 @@ class _SectionLabel extends StatelessWidget {
           fontSize: 12,
           fontWeight: FontWeight.w800,
           letterSpacing: 0.7,
-          color: accent ? ShukColors.brand : ShukColors.inkMuted,
+          color: accent ? themeColor : ShukColors.inkMuted,
         ),
       ),
     );
@@ -548,6 +1038,7 @@ class _IncomingRequestCard extends StatelessWidget {
     final username = requester['username'] as String?;
     final name = request['name'] as String? ?? 'a new room';
     final description = (request['description'] as String? ?? '').trim();
+    final themeColor = Theme.of(context).colorScheme.primary;
 
     return Material(
       color: ShukColors.surface,
@@ -578,7 +1069,7 @@ class _IncomingRequestCard extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w800,
-                          color: ShukColors.brand,
+                          color: themeColor,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -643,7 +1134,7 @@ class _IncomingRequestCard extends StatelessWidget {
                         : const Icon(Icons.check_rounded, size: 18),
                     label: const Text('Accept'),
                     style: FilledButton.styleFrom(
-                      backgroundColor: ShukColors.brand,
+                      backgroundColor: themeColor,
                       shape: const RoundedRectangleBorder(
                         borderRadius: ShukRadius.field,
                       ),

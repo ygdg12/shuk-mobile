@@ -616,6 +616,10 @@ ThemeData buildTheme([ShukPalette? palette]) {
         side: BorderSide(color: ShukColors.line),
       ),
     ),
+    badgeTheme: BadgeThemeData(
+      backgroundColor: ShukColors.brand,
+      textColor: Colors.white,
+    ),
     dividerTheme: DividerThemeData(
       color: ShukColors.lineSoft,
       thickness: 1,

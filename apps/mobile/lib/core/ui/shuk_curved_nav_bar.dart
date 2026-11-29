@@ -280,10 +280,15 @@ class _ShukCurvedNavBarState extends State<ShukCurvedNavBar>
                                     : Center(
                                         child: item.badge > 0
                                             ? Badge(
+                                                backgroundColor: widget.resolvedActiveColor,
+                                                textColor: Colors.white,
                                                 label: Text(
                                                   item.badge > 99
                                                       ? '99+'
                                                       : '${item.badge}',
+                                                  style: const TextStyle(
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
                                                 ),
                                                 child: Icon(
                                                   item.icon,
