@@ -8,12 +8,14 @@
       theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     }
     document.documentElement.setAttribute('data-theme', theme);
+    document.documentElement.style.colorScheme = ['light','cupcake','bumblebee','emerald','corporate','retro','cyberpunk','valentine','garden','lofi','pastel','fantasy','wireframe','cmyk','autumn','acid','lemonade','winter','nord','caramellatte','silk'].indexOf(theme) !== -1 ? 'light' : 'dark';
   })();
 </script>
 <link href="https://cdn.jsdelivr.net/npm/daisyui@5" rel="stylesheet" type="text/css" />
 <link href="https://cdn.jsdelivr.net/npm/daisyui@5/themes.css" rel="stylesheet" type="text/css" />
 <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
 <style>
+  html, body { min-height: 100%; }
   body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
   .no-print { display: none; }
 </style>
