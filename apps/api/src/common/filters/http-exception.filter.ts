@@ -42,10 +42,18 @@ export class HttpExceptionFilter implements ExceptionFilter {
     this.log.error(
       exception instanceof Error ? exception.stack : String(exception),
     );
+    // Opt-in (DEBUG_ERRORS=true) so a failing deploy can be diagnosed from the
+    // response body instead of only from the server logs. Never on by default.
+    const debugDetail =
+      process.env.DEBUG_ERRORS === 'true'
+        ? exception instanceof Error
+          ? exception.message
+          : String(exception)
+        : undefined;
     response.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
       statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
       code: 'INTERNAL_ERROR',
-      message: 'Internal server error',
+      message: debugDetail ?? 'Internal server error',
     });
   }
 }

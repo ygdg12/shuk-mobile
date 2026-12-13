@@ -33,23 +33,18 @@ function resolveSsl(
           config.get<string>('NODE_ENV'),
         );
 
-        // Honor RUN_MIGRATIONS_ON_START when it is set, but default to running
-        // migrations in production so a missing or mistyped flag can never
-        // leave the schema uncreated (every table query would 500 otherwise).
+        // In production, always run migrations on boot so a deploy can never
+        // come up against an empty schema (every table query would 500). The
+        // flag still opts in when running outside production.
         const migrationFlag = config
           .get<string>('RUN_MIGRATIONS_ON_START')
           ?.trim()
           .toLowerCase();
         const migrationsRun =
-          migrationFlag === 'false' ||
-          migrationFlag === '0' ||
-          migrationFlag === 'off'
-            ? false
-            : migrationFlag === 'true' ||
-                migrationFlag === '1' ||
-                migrationFlag === 'on'
-              ? true
-              : config.get<string>('NODE_ENV') === 'production';
+          config.get<string>('NODE_ENV') === 'production' ||
+          migrationFlag === 'true' ||
+          migrationFlag === '1' ||
+          migrationFlag === 'on';
 
         // Always surface migration execution so a deploy is verifiable from the
         // logs; the full query log stays opt-in via TYPEORM_LOGGING.
