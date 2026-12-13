@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ALL_ENTITIES } from '@shuk/shared';
+import { LogLevel } from 'typeorm';
 
 function resolveSsl(
   sslValue: string | undefined,
@@ -32,6 +33,31 @@ function resolveSsl(
           config.get<string>('NODE_ENV'),
         );
 
+        // Honor RUN_MIGRATIONS_ON_START when it is set, but default to running
+        // migrations in production so a missing or mistyped flag can never
+        // leave the schema uncreated (every table query would 500 otherwise).
+        const migrationFlag = config
+          .get<string>('RUN_MIGRATIONS_ON_START')
+          ?.trim()
+          .toLowerCase();
+        const migrationsRun =
+          migrationFlag === 'false' ||
+          migrationFlag === '0' ||
+          migrationFlag === 'off'
+            ? false
+            : migrationFlag === 'true' ||
+                migrationFlag === '1' ||
+                migrationFlag === 'on'
+              ? true
+              : config.get<string>('NODE_ENV') === 'production';
+
+        // Always surface migration execution so a deploy is verifiable from the
+        // logs; the full query log stays opt-in via TYPEORM_LOGGING.
+        const logging: 'all' | LogLevel[] =
+          config.get<string>('TYPEORM_LOGGING') === 'true'
+            ? 'all'
+            : ['error', 'migration'];
+
         return {
           type: 'postgres' as const,
           // A single connection string is what managed providers (Render,
@@ -52,9 +78,9 @@ function resolveSsl(
           ssl,
           entities: ALL_ENTITIES,
           migrations: [__dirname + '/migrations/*.{js,ts}'],
-          migrationsRun: config.get<string>('RUN_MIGRATIONS_ON_START') === 'true',
+          migrationsRun,
           synchronize: config.get<string>('TYPEORM_SYNC') === 'true',
-          logging: config.get<string>('TYPEORM_LOGGING') === 'true',
+          logging,
         };
       },
     }),
