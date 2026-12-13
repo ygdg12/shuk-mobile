@@ -34,20 +34,6 @@ function resolveSsl(
           config.get<string>('NODE_ENV'),
         );
 
-        // Run migrations on boot by default (idempotent) so a deploy can never
-        // come up against an empty schema — every table query would 500. It
-        // must not depend on NODE_ENV, because a service can be deployed
-        // without NODE_ENV=production. Explicitly set the flag to false only
-        // when migrations are applied some other way.
-        const migrationFlag = config
-          .get<string>('RUN_MIGRATIONS_ON_START')
-          ?.trim()
-          .toLowerCase();
-        const migrationsRun =
-          migrationFlag !== 'false' &&
-          migrationFlag !== '0' &&
-          migrationFlag !== 'off';
-
         // Always surface migration execution so a deploy is verifiable from the
         // logs; the full query log stays opt-in via TYPEORM_LOGGING.
         const logging: 'all' | LogLevel[] =
@@ -75,7 +61,9 @@ function resolveSsl(
           ssl,
           entities: ALL_ENTITIES,
           migrations: MIGRATIONS,
-          migrationsRun,
+          // Applied explicitly in main.ts before the server starts listening,
+          // so a deploy can never come up against an empty schema.
+          migrationsRun: false,
           synchronize: config.get<string>('TYPEORM_SYNC') === 'true',
           logging,
         };

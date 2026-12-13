@@ -11,15 +11,28 @@ async function bootstrap() {
   app.enableShutdownHooks();
   const logger = app.get(Logger);
   app.useLogger(logger);
-  // Surface migration state so a deploy can be verified from the logs alone.
-  try {
+  // Apply pending migrations before accepting traffic. This runs regardless of
+  // NODE_ENV or any flag so a deploy can never come up against an empty schema
+  // (every table query would otherwise 500). A failure here aborts the boot so
+  // it is visible in the deploy logs.
+  {
     const dataSource = app.get(DataSource);
     const pending = await dataSource.showMigrations();
     logger.log(
       `Migrations: ${dataSource.migrations.length} registered, pending=${pending}`,
     );
-  } catch (err) {
-    logger.error(`Could not inspect migrations: ${err}`);
+    if (pending) {
+      const executed = await dataSource.runMigrations({ transaction: 'each' });
+      logger.log(
+        `Applied ${executed.length} migration(s): ${executed
+          .map((m) => m.name)
+          .join(', ')}`,
+      );
+      const stillPending = await dataSource.showMigrations();
+      if (stillPending) {
+        throw new Error('Migrations still pending after run');
+      }
+    }
   }
   app.use(helmet());
   // Render (and other PaaS providers) terminate TLS at a single proxy hop.
