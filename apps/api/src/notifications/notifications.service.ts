@@ -81,6 +81,15 @@ export class NotificationsService {
           body: typeof p.reason === 'string' ? p.reason : 'See Shuk for details.',
         };
       case NotificationType.ROOM_INVITE:
+        if (p.isRoomRequest === true || typeof p.requestId === 'string') {
+          return {
+            title: `${who} wants to create a room with you`,
+            body:
+              typeof p.roomName === 'string'
+                ? `"${p.roomName}" — Tap to respond.`
+                : 'Tap to respond.',
+          };
+        }
         return {
           title: 'You were invited to a room',
           body: typeof p.roomName === 'string' ? p.roomName : 'Tap to join.',
@@ -111,9 +120,15 @@ export class NotificationsService {
       'roomId',
       'conversationId',
       'invitationLink',
+      'requestId',
+      'roomName',
+      'actorUsername',
     ] as const) {
       const value = p[key];
       if (typeof value === 'string') data[key] = value;
+    }
+    if (p.isRoomRequest === true) {
+      data.isRoomRequest = 'true';
     }
     return data;
   }

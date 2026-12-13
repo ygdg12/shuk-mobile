@@ -185,10 +185,10 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                     );
                   },
                   child: Container(
-                    constraints: const BoxConstraints(maxWidth: 320),
+                    constraints: const BoxConstraints(maxWidth: 280),
                     padding: const EdgeInsets.symmetric(horizontal: 24),
                     child: Image.asset(
-                      'assets/images/shuk_logo.png',
+                      'assets/images/shuk_logo_dark.png',
                       fit: BoxFit.contain,
                       errorBuilder: (context, error, stackTrace) =>
                           _buildFallbackAnimatedLogo(),

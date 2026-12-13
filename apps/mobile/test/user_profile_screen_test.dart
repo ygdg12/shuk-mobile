@@ -139,8 +139,13 @@ void main() {
     // Twice: the app bar title and the gradient header's own label.
     expect(find.text('u/demo_user'), findsNWidgets(2));
     expect(find.text('Builds things.'), findsOneWidget);
+    expect(find.text('karma points'), findsNothing);
+    expect(find.text('karma point'), findsNothing);
     expect(find.text('Send message'), findsOneWidget);
     expect(find.text('Create a room'), findsOneWidget);
+    final sendTop = tester.getTopLeft(find.text('Send message')).dy;
+    final roomTop = tester.getTopLeft(find.text('Create a room')).dy;
+    expect((sendTop - roomTop).abs(), lessThan(4.0));
     expect(tester.takeException(), isNull);
   });
 

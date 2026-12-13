@@ -39,6 +39,7 @@ class _ShukSkeletonState extends State<ShukSkeleton>
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, _) {
@@ -65,13 +66,14 @@ class ShukPostSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 6, 16, 6),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: ShukColors.surface,
+        color: scheme.surface,
         borderRadius: ShukRadius.card,
-        border: Border.all(color: ShukColors.line),
+        border: Border.all(color: scheme.outlineVariant),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -151,14 +153,15 @@ class ShukPanelSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 6, 16, 6),
       padding: const EdgeInsets.all(16),
       height: height,
       decoration: BoxDecoration(
-        color: ShukColors.surface,
+        color: scheme.surface,
         borderRadius: ShukRadius.card,
-        border: Border.all(color: ShukColors.line),
+        border: Border.all(color: scheme.outlineVariant),
       ),
       child: Row(
         children: [

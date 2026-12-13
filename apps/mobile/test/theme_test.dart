@@ -10,46 +10,23 @@ void main() {
     ShukPaletteStore.current = appPalettes.first;
   });
 
-  test('all 35 named palettes are available', () {
-    expect(appPalettes, hasLength(35));
+  test('all 10 curated palettes (5 light, 5 dark) are available', () {
+    expect(appPalettes, hasLength(10));
+    expect(appPalettes.where((p) => !p.isDark), hasLength(5));
+    expect(appPalettes.where((p) => p.isDark), hasLength(5));
     expect(
       appPalettes.map((palette) => palette.name).toSet(),
       containsAll(<String>[
         'light',
-        'dark',
-        'cupcake',
-        'bumblebee',
-        'emerald',
-        'corporate',
-        'synthwave',
-        'retro',
-        'cyberpunk',
-        'valentine',
-        'halloween',
         'garden',
-        'forest',
-        'aqua',
-        'lofi',
-        'pastel',
-        'fantasy',
-        'wireframe',
-        'black',
-        'luxury',
-        'dracula',
-        'cmyk',
-        'autumn',
-        'business',
-        'acid',
-        'lemonade',
-        'night',
-        'coffee',
-        'winter',
-        'dim',
-        'nord',
-        'sunset',
-        'caramellatte',
-        'abyss',
         'silk',
+        'winter',
+        'caramellatte',
+        'dark',
+        'coffee',
+        'nord',
+        'forest',
+        'dracula',
       ]),
     );
   });

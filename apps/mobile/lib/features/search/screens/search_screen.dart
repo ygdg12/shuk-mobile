@@ -108,6 +108,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final communities = asMapList(asMap(_results?['communities'])?['data']);
     final posts = asMapList(asMap(_results?['posts'])?['data']);
     final comments = asMapList(asMap(_results?['comments'])?['data']);
@@ -121,14 +122,14 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       body: Column(
         children: [
           Container(
-            color: ShukColors.surface,
+            color: scheme.surface,
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
             child: Container(
               decoration: BoxDecoration(
                 borderRadius: ShukRadius.pill,
                 boxShadow: [
                   BoxShadow(
-                    color: ShukColors.dark.withValues(alpha: 0.05),
+                    color: Colors.black.withValues(alpha: 0.05),
                     blurRadius: 14,
                     offset: const Offset(0, 5),
                   ),
@@ -147,16 +148,16 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   ),
                   border: OutlineInputBorder(
                     borderRadius: ShukRadius.pill,
-                    borderSide:       BorderSide(color: ShukColors.line),
+                    borderSide: BorderSide(color: scheme.outlineVariant),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: ShukRadius.pill,
-                    borderSide:       BorderSide(color: ShukColors.line),
+                    borderSide: BorderSide(color: scheme.outlineVariant),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: ShukRadius.pill,
-                    borderSide:       BorderSide(
-                      color: ShukColors.brand,
+                    borderSide: BorderSide(
+                      color: scheme.primary,
                       width: 1.6,
                     ),
                   ),

@@ -3,7 +3,7 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
-import { RoomRequestStatus, RoomStatus } from '@shuk/shared';
+import { NotificationType, RoomRequestStatus, RoomStatus } from '@shuk/shared';
 import type { Repository } from 'typeorm';
 import { RoomRequestsService } from './room-requests.service';
 
@@ -27,6 +27,7 @@ function service() {
   const loKeys = fakeRepo<any>();
   const rooms = { createApprovedRoom: jest.fn() };
   const gateway = { emitToUser: jest.fn() };
+  const notifications = { create: jest.fn() };
 
   const instance = new RoomRequestsService(
     requests as unknown as Repository<any>,
@@ -35,9 +36,10 @@ function service() {
     loKeys as unknown as Repository<any>,
     rooms as never,
     gateway as never,
+    notifications as never,
   );
 
-  return { instance, requests, users, blocks, loKeys, rooms, gateway };
+  return { instance, requests, users, blocks, loKeys, rooms, gateway, notifications };
 }
 
 type Fixture = ReturnType<typeof service>;
@@ -72,7 +74,7 @@ describe('RoomRequestsService', () => {
   describe('create', () => {
     it('files a pending request and tells the invitee', async () => {
       const fixture = service();
-      const { instance, requests, gateway } = fixture;
+      const { instance, requests, gateway, notifications } = fixture;
       resolvesInvitee(fixture, { id: 'user-2', username: 'ada' });
       fixture.blocks.findOne.mockResolvedValue(null as never);
       requests.findOne.mockResolvedValue(null as never);
@@ -104,6 +106,16 @@ describe('RoomRequestsService', () => {
         }),
       );
       expect(gateway.emitToUser).toHaveBeenCalledTimes(1);
+      expect(notifications.create).toHaveBeenCalledWith(
+        'user-2',
+        NotificationType.ROOM_INVITE,
+        expect.objectContaining({
+          requestId: 'req-1',
+          roomName: 'Late Night Gaming',
+          actorUsername: 'tiger',
+          isRoomRequest: true,
+        }),
+      );
     });
 
     it('reports a member that does not exist', async () => {

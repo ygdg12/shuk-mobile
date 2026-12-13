@@ -77,7 +77,11 @@ class NotificationsView extends ConsumerWidget {
       );
       if (id != null) await controller.markRead(id);
       if (!context.mounted || route == null) return;
-      context.push(route);
+      if (route.startsWith('/inbox')) {
+        context.go(route);
+      } else {
+        context.push(route);
+      }
     }
 
     void openActor(String actor) {
@@ -297,17 +301,22 @@ class _NotificationTile extends StatelessWidget {
     final payload = asMap(notification['payload']) ?? const {};
     final createdAt = relativeTime(notification['createdAt'] as String?);
 
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final view = _describe(type, payload);
     final hasRoute = routeForNotification(type, payload) != null;
 
     return Material(
-      color: unread ? const Color(0xFFFFF8F3) : ShukColors.surface,
+      color: unread
+          ? scheme.primary.withValues(alpha: isDark ? 0.14 : 0.06)
+          : scheme.surface,
       shape: RoundedRectangleBorder(
         borderRadius: ShukRadius.card,
         side: BorderSide(
           color: unread
-              ? ShukColors.brand.withValues(alpha: 0.22)
-              : ShukColors.line,
+              ? scheme.primary.withValues(alpha: 0.28)
+              : scheme.outlineVariant,
         ),
       ),
       clipBehavior: Clip.antiAlias,
@@ -462,7 +471,7 @@ class _NotificationTile extends StatelessWidget {
         final isComment = p['commentId'] != null;
         return _NotificationView(
           icon: Icons.gavel_rounded,
-          background: const Color(0xFFFEF2F2),
+          background: ShukColors.negativeSoft,
           foreground: ShukColors.negative,
           title: isComment
               ? 'Your comment was removed'
@@ -472,15 +481,34 @@ class _NotificationTile extends StatelessWidget {
       case 'ban_applied':
         return _NotificationView(
           icon: Icons.block_rounded,
-          background: const Color(0xFFFEF2F2),
+          background: ShukColors.negativeSoft,
           foreground: ShukColors.negative,
           title: 'You were banned from a community',
           body: p['reason'] as String?,
         );
       case 'room_invite':
+        final isRoomRequest =
+            p['isRoomRequest'] == true ||
+            p['isRoomRequest'] == 'true' ||
+            (p['requestId'] is String && (p['requestId'] as String).isNotEmpty);
+        if (isRoomRequest) {
+          final roomName = p['roomName'] as String?;
+          return _NotificationView(
+            icon: Icons.meeting_room_outlined,
+            background: ShukColors.brandSoft,
+            foreground: ShukColors.brand,
+            title: actor == null
+                ? 'Someone wants to create a room with you'
+                : 'wants to create a room with you',
+            body: roomName != null && roomName.isNotEmpty
+                ? '“$roomName” — Tap to accept or decline'
+                : 'Tap to accept or decline',
+            actor: actor,
+          );
+        }
         return _NotificationView(
           icon: Icons.meeting_room_outlined,
-          background: const Color(0xFFECFDF5),
+          background: ShukColors.positiveSoft,
           foreground: ShukColors.positive,
           title: 'You were invited to a room',
           body: p['roomName'] as String?,
@@ -495,7 +523,7 @@ class _NotificationTile extends StatelessWidget {
       case 'report_outcome':
         return _NotificationView(
           icon: Icons.fact_check_outlined,
-          background: Color(0xFFECFDF5),
+          background: ShukColors.positiveSoft,
           foreground: ShukColors.positive,
           title: 'A report was resolved',
         );

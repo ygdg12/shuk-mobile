@@ -195,7 +195,7 @@ class _CommunityDetailScreenState extends ConsumerState<CommunityDetailScreen> {
       floatingActionButton: isMember && community != null
           ? FloatingActionButton.extended(
               onPressed: () => _openCreatePost(community),
-              backgroundColor: ShukColors.brand,
+              backgroundColor: Theme.of(context).colorScheme.primary,
               foregroundColor: Colors.white,
               elevation: 2,
               icon: const Icon(Icons.edit_rounded, size: 19),

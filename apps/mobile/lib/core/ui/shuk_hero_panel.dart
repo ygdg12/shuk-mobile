@@ -28,7 +28,13 @@ class ShukHeroPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final panelColors = colors ?? [ShukColors.charcoal, ShukColors.dark];
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final defaultBg = isDark
+        ? Color.lerp(scheme.surface, scheme.primary, 0.14)!
+        : Color.lerp(scheme.primary, Colors.black, 0.54)!;
+    final panelColors = colors ?? [defaultBg, ShukColors.dark];
 
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 14, 16, 4),
@@ -37,7 +43,7 @@ class ShukHeroPanel extends StatelessWidget {
         color: panelColors.first,
         boxShadow: [
           BoxShadow(
-            color: ShukColors.dark.withValues(alpha: 0.16),
+            color: panelColors.first.withValues(alpha: 0.22),
             blurRadius: 22,
             offset: const Offset(0, 10),
           ),
@@ -69,7 +75,7 @@ class ShukHeroPanel extends StatelessWidget {
               height: 140,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: ShukColors.brand.withValues(alpha: 0.14),
+                color: scheme.primary.withValues(alpha: 0.16),
               ),
             ),
           ),
@@ -85,20 +91,20 @@ class ShukHeroPanel extends StatelessWidget {
                       height: 38,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: ShukColors.brand.withValues(alpha: 0.18),
+                        color: scheme.primary.withValues(alpha: 0.22),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: ShukColors.brand.withValues(alpha: 0.26),
+                          color: scheme.primary.withValues(alpha: 0.34),
                         ),
                       ),
-                      child: Icon(icon, color: ShukColors.brand, size: 19),
+                      child: Icon(icon, color: Colors.white, size: 19),
                     ),
                     const SizedBox(width: 11),
                     Expanded(
                       child: Text(
                         eyebrow.toUpperCase(),
                         style: TextStyle(
-                          color: ShukColors.cream,
+                          color: Colors.white.withValues(alpha: 0.84),
                           fontSize: 10.5,
                           fontWeight: FontWeight.w800,
                           letterSpacing: 1.6,
@@ -124,7 +130,7 @@ class ShukHeroPanel extends StatelessWidget {
                   Text(
                     subtitle!,
                     style: TextStyle(
-                      color: ShukColors.cream.withValues(alpha: 0.74),
+                      color: Colors.white.withValues(alpha: 0.78),
                       fontSize: 13.5,
                       height: 1.5,
                     ),

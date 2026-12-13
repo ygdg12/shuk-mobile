@@ -24,23 +24,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   void _confirmLogout() {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final scheme = Theme.of(context).colorScheme;
     showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: isDark ? ShukColors.surfaceDark : Colors.white,
+        backgroundColor: scheme.surface,
         title: Text(
           'Log out of Shuk?',
           style: TextStyle(
-            color: isDark ? Colors.white : ShukColors.ink,
+            color: scheme.onSurface,
             fontWeight: FontWeight.w700,
           ),
         ),
         content: Text(
           'You will need to sign in again to access your account.',
-          style: TextStyle(
-            color: isDark ? const Color(0xFFDDD9E2) : ShukColors.inkMuted,
-          ),
+          style: TextStyle(color: ShukColors.inkMuted),
         ),
         actions: [
           TextButton(
@@ -61,11 +59,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   void _openPrivacySheet() {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final scheme = Theme.of(context).colorScheme;
     final session = ref.read(sessionProvider);
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: isDark ? ShukColors.surfaceDark : Colors.white,
+      backgroundColor: scheme.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -92,7 +90,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
-                  color: isDark ? Colors.white : ShukColors.ink,
+                  color: scheme.onSurface,
                 ),
               ),
               const SizedBox(height: 16),
@@ -100,21 +98,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 contentPadding: EdgeInsets.zero,
                 leading: Icon(
                   Icons.shield_outlined,
-                  color: isDark ? const Color(0xFFB9B4BF) : ShukColors.inkMuted,
+                  color: ShukColors.inkMuted,
                 ),
                 title: Text(
                   'Account',
-                  style: TextStyle(
-                    color: isDark ? Colors.white : ShukColors.ink,
-                  ),
+                  style: TextStyle(color: scheme.onSurface),
                 ),
                 subtitle: Text(
                   session.isRegistered ? 'Signed in' : 'Browsing as guest',
-                  style: TextStyle(
-                    color: isDark
-                        ? const Color(0xFF9A959F)
-                        : ShukColors.inkMuted,
-                  ),
+                  style: TextStyle(color: ShukColors.inkMuted),
                 ),
               ),
             ],
@@ -131,14 +123,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       backgroundColor: Colors.transparent,
       builder: (ctx) => Consumer(
         builder: (context, ref, _) {
-          final isDark = Theme.of(context).brightness == Brightness.dark;
+          final theme = Theme.of(context);
+          final scheme = theme.colorScheme;
+          final isDark = theme.brightness == Brightness.dark;
           final currentTheme = ref.watch(selectedThemeProvider);
           return Container(
             constraints: BoxConstraints(
               maxHeight: MediaQuery.of(context).size.height * 0.78,
             ),
             decoration: BoxDecoration(
-              color: isDark ? ShukColors.surfaceDark : Colors.white,
+              color: scheme.surface,
               borderRadius: const BorderRadius.vertical(
                 top: Radius.circular(24),
               ),
@@ -173,13 +167,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF8B6FA8)
-                              .withValues(alpha: 0.15),
+                          color: scheme.primary.withValues(alpha: 0.15),
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.palette_rounded,
-                          color: Color(0xFF8B6FA8),
+                          color: scheme.primary,
                           size: 20,
                         ),
                       ),
@@ -189,20 +182,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'DaisyUI Themes',
+                              'Themes',
                               style: TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.w800,
-                                color: isDark ? Colors.white : ShukColors.ink,
+                                color: scheme.onSurface,
                               ),
                             ),
                             Text(
-                              'Choose from 35 curated color themes',
+                              '5 light & 5 dark curated themes',
                               style: TextStyle(
                                 fontSize: 12.5,
-                                color: isDark
-                                    ? const Color(0xFFB9B4BF)
-                                    : ShukColors.inkMuted,
+                                color: ShukColors.inkMuted,
                               ),
                             ),
                           ],
@@ -213,118 +204,162 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
                 Divider(
                   height: 1,
-                  color: isDark ? const Color(0xFF3E3C42) : ShukColors.line,
+                  color: scheme.outlineVariant,
                 ),
                 Expanded(
-                  child: GridView.builder(
-                    padding: const EdgeInsets.all(16),
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          childAspectRatio: 2.1,
-                          crossAxisSpacing: 10,
-                          mainAxisSpacing: 10,
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+                    children: [
+                      for (final group in [
+                        (
+                          title: 'LIGHT THEMES',
+                          items: appPalettes
+                              .where((p) => !p.isDark)
+                              .toList(),
                         ),
-                    itemCount: appPalettes.length,
-                    itemBuilder: (context, index) {
-                      final palette = appPalettes[index];
-                      final isSelected = currentTheme == palette.name;
-                      return Material(
-                        color: Colors.transparent,
-                        child: InkWell(
-                          onTap: () {
-                            ref
-                                .read(selectedThemeProvider.notifier)
-                                .setTheme(palette.name);
-                          },
-                          borderRadius: ShukRadius.card,
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 180),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 10,
+                        (
+                          title: 'DARK THEMES',
+                          items: appPalettes
+                              .where((p) => p.isDark)
+                              .toList(),
+                        ),
+                      ]) ...[
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10, top: 4),
+                          child: Text(
+                            group.title,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.8,
+                              color: isDark
+                                  ? const Color(0xFFB9B4BF)
+                                  : ShukColors.inkMuted,
                             ),
-                            decoration: BoxDecoration(
-                              color: palette.canvas,
-                              borderRadius: ShukRadius.card,
-                              border: Border.all(
-                                color: isSelected
-                                    ? palette.primary
-                                    : (isDark
-                                          ? const Color(0xFF3E3C42)
-                                          : ShukColors.line),
-                                width: isSelected ? 2.5 : 1,
+                          ),
+                        ),
+                        GridView.builder(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          padding: const EdgeInsets.only(bottom: 16),
+                          gridDelegate:
+                              const SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: 2,
+                                childAspectRatio: 2.1,
+                                crossAxisSpacing: 10,
+                                mainAxisSpacing: 10,
                               ),
-                              boxShadow: isSelected
-                                  ? [
-                                      BoxShadow(
-                                        color: palette.primary.withValues(
-                                          alpha: 0.35,
-                                        ),
-                                        blurRadius: 8,
-                                        offset: const Offset(0, 2),
-                                      ),
-                                    ]
-                                  : null,
-                            ),
-                            child: Row(
-                              children: [
-                                Container(
-                                  width: 22,
-                                  height: 22,
-                                  decoration: BoxDecoration(
-                                    color: palette.primary,
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: palette.isDark
-                                          ? Colors.white24
-                                          : Colors.black12,
-                                      width: 1.5,
-                                    ),
+                          itemCount: group.items.length,
+                          itemBuilder: (context, index) {
+                            final palette = group.items[index];
+                            final isSelected = currentTheme == palette.name;
+                            return Material(
+                              color: Colors.transparent,
+                              child: InkWell(
+                                onTap: () async {
+                                  await ref
+                                      .read(selectedThemeProvider.notifier)
+                                      .setTheme(palette.name);
+                                  await ref
+                                      .read(themeModeProvider.notifier)
+                                      .setThemeMode(
+                                        palette.isDark
+                                            ? ThemeMode.dark
+                                            : ThemeMode.light,
+                                      );
+                                },
+                                borderRadius: ShukRadius.card,
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 180),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 10,
                                   ),
-                                  child: isSelected
-                                      ? const Icon(
-                                          Icons.check,
-                                          size: 14,
-                                          color: Colors.white,
-                                        )
-                                      : null,
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    mainAxisAlignment: MainAxisAlignment.center,
+                                  decoration: BoxDecoration(
+                                    color: palette.canvas,
+                                    borderRadius: ShukRadius.card,
+                                    border: Border.all(
+                                      color: isSelected
+                                          ? palette.primary
+                                          : (isDark
+                                                ? const Color(0xFF3E3C42)
+                                                : ShukColors.line),
+                                      width: isSelected ? 2.5 : 1,
+                                    ),
+                                    boxShadow: isSelected
+                                        ? [
+                                            BoxShadow(
+                                              color: palette.primary.withValues(
+                                                alpha: 0.35,
+                                              ),
+                                              blurRadius: 8,
+                                              offset: const Offset(0, 2),
+                                            ),
+                                          ]
+                                        : null,
+                                  ),
+                                  child: Row(
                                     children: [
-                                      Text(
-                                        palette.label,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w700,
-                                          color: palette.ink,
+                                      Container(
+                                        width: 22,
+                                        height: 22,
+                                        decoration: BoxDecoration(
+                                          color: palette.primary,
+                                          shape: BoxShape.circle,
+                                          border: Border.all(
+                                            color: palette.isDark
+                                                ? Colors.white24
+                                                : Colors.black12,
+                                            width: 1.5,
+                                          ),
                                         ),
+                                        child: isSelected
+                                            ? const Icon(
+                                                Icons.check,
+                                                size: 14,
+                                                color: Colors.white,
+                                              )
+                                            : null,
                                       ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        palette.isDark ? 'Dark' : 'Light',
-                                        style: TextStyle(
-                                          fontSize: 10.5,
-                                          fontWeight: FontWeight.w500,
-                                          color: palette.inkMuted,
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
+                                          children: [
+                                            Text(
+                                              palette.label,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w700,
+                                                color: palette.ink,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              palette.isDark ? 'Dark' : 'Light',
+                                              style: TextStyle(
+                                                fontSize: 10.5,
+                                                fontWeight: FontWeight.w500,
+                                                color: palette.inkMuted,
+                                              ),
+                                            ),
+                                          ],
                                         ),
                                       ),
                                     ],
                                   ),
                                 ),
-                              ],
-                            ),
-                          ),
+                              ),
+                            );
+                          },
                         ),
-                      );
-                    },
+                      ],
+                    ],
                   ),
                 ),
               ],
@@ -505,17 +540,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   void _openAboutSheet() {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final scheme = Theme.of(context).colorScheme;
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: isDark ? ShukColors.surfaceDark : Colors.white,
+        backgroundColor: scheme.surface,
         title: Row(
           children: [
             Container(
               padding: const EdgeInsets.all(6),
-              decoration: const BoxDecoration(
-                color: Color(0xFF91AD9B),
+              decoration: BoxDecoration(
+                color: scheme.primary,
                 shape: BoxShape.circle,
               ),
               child: const Icon(
@@ -528,7 +563,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             Text(
               'About Shuk',
               style: TextStyle(
-                color: isDark ? Colors.white : ShukColors.ink,
+                color: scheme.onSurface,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -542,14 +577,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               'Shuk Mobile v1.0.0',
               style: TextStyle(
                 fontWeight: FontWeight.w700,
-                color: isDark ? Colors.white : ShukColors.ink,
+                color: scheme.onSurface,
               ),
             ),
             const SizedBox(height: 8),
             Text(
               'A mindful, welcoming space for heartfelt connection, shared thoughts, and emotional well-being.',
               style: TextStyle(
-                color: isDark ? const Color(0xFFDDD9E2) : ShukColors.inkMuted,
+                color: ShukColors.inkMuted,
                 fontSize: 13.5,
                 height: 1.4,
               ),
@@ -578,7 +613,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final themeName = ref.watch(selectedThemeProvider);
     final themeLabel =
         paletteByName(themeName)?.label ?? appPalettes.first.label;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
 
     final displayName = session.isRegistered
         ? session.displayName
@@ -589,7 +626,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         : (session.isGuest ? 'guest' : 'visitor');
 
     return Scaffold(
-      backgroundColor: isDark ? ShukColors.dark : ShukColors.canvas,
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -599,7 +636,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         title: Text(
           'Settings',
           style: TextStyle(
-            color: isDark ? Colors.white : ShukColors.ink,
+            color: scheme.onSurface,
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -609,7 +646,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         children: [
           // User profile header card - Always visible matching reference
           Material(
-            color: isDark ? ShukColors.surfaceDark : ShukColors.surface,
+            color: scheme.surface,
             borderRadius: ShukRadius.card,
             clipBehavior: Clip.antiAlias,
             child: InkWell(
@@ -618,22 +655,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   borderRadius: ShukRadius.card,
-                  border: Border.all(
-                    color: isDark ? const Color(0xFF404347) : ShukColors.line,
-                  ),
+                  border: Border.all(color: scheme.outlineVariant),
                 ),
                 child: Row(
                   children: [
                     Container(
                       padding: const EdgeInsets.all(2),
                       decoration: BoxDecoration(
-                        color: isDark
-                            ? const Color(0xFF3A3C3E)
-                            : const Color(0xFFE6EEE8),
+                        color: scheme.primary.withValues(alpha: 0.14),
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: const Color(0xFF91AD9B)
-                              .withValues(alpha: 0.35),
+                          color: scheme.primary.withValues(alpha: 0.42),
                           width: 2,
                         ),
                       ),
@@ -655,7 +687,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             style: TextStyle(
                               fontSize: 16.5,
                               fontWeight: FontWeight.w800,
-                              color: isDark ? Colors.white : ShukColors.ink,
+                              color: scheme.onSurface,
                             ),
                           ),
                           const SizedBox(height: 2),
@@ -663,9 +695,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             '@$handle',
                             style: TextStyle(
                               fontSize: 13,
-                              color: isDark
-                                  ? const Color(0xFFB9B4BF)
-                                  : ShukColors.inkMuted,
+                              color: ShukColors.inkMuted,
                             ),
                           ),
                         ],
@@ -673,9 +703,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ),
                     Icon(
                       Icons.chevron_right_rounded,
-                      color: isDark
-                          ? const Color(0xFFB9B4BF)
-                          : ShukColors.inkFaint,
+                      color: ShukColors.inkFaint,
                     ),
                   ],
                 ),
@@ -686,15 +714,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
           // Settings list panel
           Material(
-            color: isDark ? ShukColors.surfaceDark : ShukColors.surface,
+            color: scheme.surface,
             borderRadius: ShukRadius.card,
             clipBehavior: Clip.antiAlias,
             child: Container(
               decoration: BoxDecoration(
                 borderRadius: ShukRadius.card,
-                border: Border.all(
-                  color: isDark ? const Color(0xFF404347) : ShukColors.line,
-                ),
+                border: Border.all(color: scheme.outlineVariant),
               ),
               child: Column(
                 children: [
@@ -712,7 +738,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   Divider(
                     height: 1,
                     indent: 56,
-                    color: isDark ? const Color(0xFF404347) : ShukColors.line,
+                    color: scheme.outlineVariant,
                   ),
                   _SettingsTile(
                     icon: Icons.lock_outline_rounded,
@@ -722,14 +748,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   Divider(
                     height: 1,
                     indent: 56,
-                    color: isDark ? const Color(0xFF404347) : ShukColors.line,
+                    color: scheme.outlineVariant,
                   ),
                   _SettingsTile(
                     icon: Icons.notifications_none_rounded,
                     title: 'Notifications',
                     trailing: Switch(
                       value: notificationsEnabled,
-                      activeTrackColor: const Color(0xFF91AD9B),
+                      activeTrackColor: scheme.primary,
                       activeThumbColor: Colors.white,
                       onChanged: (v) {
                         ref
@@ -751,16 +777,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   Divider(
                     height: 1,
                     indent: 56,
-                    color: isDark ? const Color(0xFF404347) : ShukColors.line,
+                    color: scheme.outlineVariant,
                   ),
                   _SettingsTile(
                     icon: Icons.dark_mode_outlined,
                     title: 'Appearance',
                     trailing: Container(
                       decoration: BoxDecoration(
-                        color: isDark
-                            ? const Color(0xFF35333A)
-                            : ShukColors.field,
+                        color: ShukColors.field,
                         borderRadius: ShukRadius.pill,
                       ),
                       padding: const EdgeInsets.all(3),
@@ -806,7 +830,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   Divider(
                     height: 1,
                     indent: 56,
-                    color: isDark ? const Color(0xFF404347) : ShukColors.line,
+                    color: scheme.outlineVariant,
                   ),
                   _SettingsTile(
                     icon: Icons.palette_outlined,
@@ -820,7 +844,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           height: 14,
                           margin: const EdgeInsets.only(right: 6),
                           decoration: BoxDecoration(
-                            color: ShukPaletteStore.current.brand,
+                            color: scheme.primary,
                             shape: BoxShape.circle,
                             border: Border.all(
                               color: isDark ? Colors.white24 : Colors.black12,
@@ -833,18 +857,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
-                            color: isDark
-                                ? const Color(0xFFB9B4BF)
-                                : ShukColors.inkMuted,
+                            color: ShukColors.inkMuted,
                           ),
                         ),
                         const SizedBox(width: 4),
                         Icon(
                           Icons.chevron_right_rounded,
                           size: 18,
-                          color: isDark
-                              ? const Color(0xFFB9B4BF)
-                              : ShukColors.inkFaint,
+                          color: ShukColors.inkFaint,
                         ),
                       ],
                     ),
@@ -852,7 +872,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   Divider(
                     height: 1,
                     indent: 56,
-                    color: isDark ? const Color(0xFF404347) : ShukColors.line,
+                    color: scheme.outlineVariant,
                   ),
                   _SettingsTile(
                     icon: Icons.language_rounded,
@@ -864,18 +884,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           _selectedLanguage,
                           style: TextStyle(
                             fontSize: 13,
-                            color: isDark
-                                ? const Color(0xFFB9B4BF)
-                                : ShukColors.inkMuted,
+                            color: ShukColors.inkMuted,
                           ),
                         ),
                         const SizedBox(width: 4),
                         Icon(
                           Icons.chevron_right_rounded,
                           size: 18,
-                          color: isDark
-                              ? const Color(0xFFB9B4BF)
-                              : ShukColors.inkFaint,
+                          color: ShukColors.inkFaint,
                         ),
                       ],
                     ),
@@ -884,7 +900,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   Divider(
                     height: 1,
                     indent: 56,
-                    color: isDark ? const Color(0xFF404347) : ShukColors.line,
+                    color: scheme.outlineVariant,
                   ),
                   _SettingsTile(
                     icon: Icons.help_outline_rounded,
@@ -894,7 +910,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   Divider(
                     height: 1,
                     indent: 56,
-                    color: isDark ? const Color(0xFF404347) : ShukColors.line,
+                    color: scheme.outlineVariant,
                   ),
                   _SettingsTile(
                     icon: Icons.info_outline_rounded,
@@ -953,7 +969,7 @@ class _SettingsTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final scheme = Theme.of(context).colorScheme;
     final row = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       child: Row(
@@ -961,7 +977,7 @@ class _SettingsTile extends StatelessWidget {
           Icon(
             icon,
             size: 22,
-            color: isDark ? const Color(0xFFB9B4BF) : ShukColors.inkMuted,
+            color: ShukColors.inkMuted,
           ),
           const SizedBox(width: 16),
           Expanded(
@@ -970,7 +986,7 @@ class _SettingsTile extends StatelessWidget {
               style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
-                color: isDark ? Colors.white : ShukColors.ink,
+                color: scheme.onSurface,
               ),
             ),
           ),
@@ -980,7 +996,7 @@ class _SettingsTile extends StatelessWidget {
             Icon(
               Icons.chevron_right_rounded,
               size: 20,
-              color: isDark ? const Color(0xFFB9B4BF) : ShukColors.inkFaint,
+              color: ShukColors.inkFaint,
             ),
         ],
       ),
@@ -1007,7 +1023,7 @@ class _ThemePill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final scheme = Theme.of(context).colorScheme;
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
@@ -1017,7 +1033,7 @@ class _ThemePill extends StatelessWidget {
           duration: const Duration(milliseconds: 180),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
           decoration: BoxDecoration(
-            color: isSelected ? const Color(0xFF8B6FA8) : Colors.transparent,
+            color: isSelected ? scheme.primary : Colors.transparent,
             borderRadius: ShukRadius.pill,
           ),
           child: Text(
@@ -1025,9 +1041,7 @@ class _ThemePill extends StatelessWidget {
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w700,
-              color: isSelected
-                  ? Colors.white
-                  : (isDark ? const Color(0xFFB9B4BF) : ShukColors.inkMuted),
+              color: isSelected ? Colors.white : ShukColors.inkMuted,
             ),
           ),
         ),

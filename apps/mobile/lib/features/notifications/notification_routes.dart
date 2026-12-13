@@ -10,6 +10,14 @@ String? routeForNotification(String type, Map<String, dynamic> payload) {
       final conversationId = payload['conversationId'] as String?;
       return conversationId == null ? null : '/chats/dm/$conversationId';
     case 'room_invite':
+      final isRoomRequest =
+          payload['isRoomRequest'] == true ||
+          payload['isRoomRequest'] == 'true' ||
+          (payload['requestId'] is String &&
+              (payload['requestId'] as String).isNotEmpty);
+      if (isRoomRequest) {
+        return '/inbox?tab=rooms';
+      }
       final link = payload['invitationLink'] as String?;
       final token = link == null
           ? null
@@ -32,6 +40,8 @@ Map<String, dynamic> payloadFromPush(Map<String, dynamic> data) {
     'roomId',
     'conversationId',
     'invitationLink',
+    'requestId',
+    'isRoomRequest',
     'actorUsername',
     'snippet',
     'postTitle',

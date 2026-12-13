@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/formatting.dart';
 import '../../../core/theme.dart';
 import '../../../core/ui/user_avatar.dart';
 import '../../auth/session.dart';
@@ -59,14 +58,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(sessionProvider);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
 
     ref.listen<SessionState>(sessionProvider, (prev, next) {
       if (next.isRegistered && prev?.isRegistered != true) _load();
     });
 
     return Scaffold(
-      backgroundColor: isDark ? ShukColors.dark : ShukColors.canvas,
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
@@ -82,7 +82,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               icon: Icon(
                 Icons.settings_outlined,
                 size: 26,
-                color: isDark ? Colors.white : ShukColors.ink,
+                color: scheme.onSurface,
               ),
               onPressed: () => context.push('/settings'),
             ),
@@ -94,6 +94,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }
 
   Widget _buildAvatar(String? username, String? avatarUrl, bool isDark) {
+    final scheme = Theme.of(context).colorScheme;
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -101,15 +102,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           width: 120,
           height: 120,
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF35333A) : const Color(0xFFCBB8E8),
+            color: scheme.primary.withValues(alpha: isDark ? 0.22 : 0.18),
             shape: BoxShape.circle,
             border: Border.all(
-              color: const Color(0xFF8B6FA8).withValues(alpha: 0.4),
+              color: scheme.primary.withValues(alpha: 0.45),
               width: 3.5,
             ),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF8B6FA8).withValues(alpha: isDark ? 0.3 : 0.2),
+                color: scheme.primary.withValues(alpha: isDark ? 0.28 : 0.20),
                 blurRadius: 18,
                 spreadRadius: 1,
               ),
@@ -134,12 +135,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 width: 34,
                 height: 34,
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF35333A) : Colors.white,
+                  color: scheme.surface,
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: isDark
-                        ? const Color(0xFF4E4B54)
-                        : const Color(0xFFDDD6E5),
+                    color: scheme.outlineVariant,
                     width: 1.5,
                   ),
                   boxShadow: [
@@ -153,7 +152,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 child: Icon(
                   Icons.edit_rounded,
                   size: 16,
-                  color: isDark ? Colors.white : ShukColors.ink,
+                  color: scheme.onSurface,
                 ),
               ),
             ),
@@ -169,8 +168,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final bio = (profile['bio'] as String? ?? '').trim();
     final avatarUrl = profile['avatarUrl'] as String? ?? session.avatarUrl;
     final bannerUrl = profile['bannerUrl'] as String?;
-    final karma = asInt(profile['karmaScore']);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final isTest = username == 'tiger' || session.username == 'tiger';
 
     final displayName = session.isRegistered
@@ -183,10 +183,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         : (username?.isNotEmpty == true
               ? '@$username'
               : (session.isGuest ? '@guest' : '@visitor'));
-    final karmaLabelText = isTest
-        ? (karma == 1 ? 'karma point' : 'karma points')
-        : 'Vibes';
-    final karmaValue = compactCount(karma);
 
     return RefreshIndicator(
       onRefresh: _load,
@@ -206,13 +202,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       height: 140,
                       width: double.infinity,
                       decoration: BoxDecoration(
-                        color: isDark
-                            ? ShukColors.surfaceDark
-                            : ShukColors.brandSoft,
+                        color: scheme.surface,
                         border: Border.all(
-                          color: isDark
-                              ? const Color(0xFF404347)
-                              : ShukColors.line,
+                          color: scheme.outlineVariant,
                         ),
                         borderRadius: ShukRadius.card,
                       ),
@@ -220,7 +212,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         bannerUrl,
                         fit: BoxFit.cover,
                         errorBuilder: (_, _, _) => Container(
-                          color: ShukColors.brand,
+                          color: scheme.primary,
                           alignment: Alignment.center,
                           child: const Icon(
                             Icons.image_outlined,
@@ -255,7 +247,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 fontSize: 22,
                 fontWeight: FontWeight.w800,
                 letterSpacing: -0.4,
-                color: isDark ? Colors.white : ShukColors.ink,
+                color: scheme.onSurface,
               ),
             ),
           ),
@@ -268,7 +260,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
-                color: isDark ? const Color(0xFFB9B4BF) : ShukColors.inkMuted,
+                color: ShukColors.inkMuted,
               ),
             ),
           ),
@@ -285,7 +277,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   style: TextStyle(
                     fontSize: 14.5,
                     height: 1.4,
-                    color: isDark ? const Color(0xFFDDD9E2) : ShukColors.ink,
+                    color: scheme.onSurface.withValues(alpha: 0.88),
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -295,21 +287,17 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
           const SizedBox(height: 18),
 
-          _StatsPanel(karma: karmaValue, karmaLabel: karmaLabelText),
-
-          const SizedBox(height: 18),
-
           // Full-width Edit Profile Button
           GestureDetector(
             onTap: _edit,
             child: Container(
               height: 48,
               decoration: BoxDecoration(
-                color: ShukColors.brand,
+                color: scheme.primary,
                 borderRadius: ShukRadius.pill,
                 boxShadow: [
                   BoxShadow(
-                    color: ShukColors.brandGlow,
+                    color: scheme.primary.withValues(alpha: 0.28),
                     blurRadius: 10,
                     offset: const Offset(0, 4),
                   ),
@@ -347,9 +335,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     Icon(
                       Icons.article_outlined,
                       size: 40,
-                      color: isDark
-                          ? const Color(0xFF7A7580)
-                          : ShukColors.inkFaint,
+                      color: ShukColors.inkFaint,
                     ),
                     const SizedBox(height: 12),
                     Text(
@@ -357,7 +343,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
-                        color: isDark ? Colors.white : ShukColors.ink,
+                        color: scheme.onSurface,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -365,9 +351,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       'Posts you publish will appear here',
                       style: TextStyle(
                         fontSize: 13,
-                        color: isDark
-                            ? const Color(0xFF9A959F)
-                            : ShukColors.inkMuted,
+                        color: ShukColors.inkMuted,
                       ),
                     ),
                   ],
@@ -384,9 +368,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     Icon(
                       Icons.bookmark_border_rounded,
                       size: 40,
-                      color: isDark
-                          ? const Color(0xFF7A7580)
-                          : ShukColors.inkFaint,
+                      color: ShukColors.inkFaint,
                     ),
                     const SizedBox(height: 12),
                     Text(
@@ -394,7 +376,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
-                        color: isDark ? Colors.white : ShukColors.ink,
+                        color: scheme.onSurface,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -402,9 +384,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       'Bookmarks you save will appear here',
                       style: TextStyle(
                         fontSize: 13,
-                        color: isDark
-                            ? const Color(0xFF9A959F)
-                            : ShukColors.inkMuted,
+                        color: ShukColors.inkMuted,
                       ),
                     ),
                   ],
@@ -421,9 +401,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     Icon(
                       Icons.favorite_border_rounded,
                       size: 40,
-                      color: isDark
-                          ? const Color(0xFF7A7580)
-                          : ShukColors.inkFaint,
+                      color: ShukColors.inkFaint,
                     ),
                     const SizedBox(height: 12),
                     Text(
@@ -431,7 +409,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
-                        color: isDark ? Colors.white : ShukColors.ink,
+                        color: scheme.onSurface,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -439,9 +417,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       'Posts you like will appear here',
                       style: TextStyle(
                         fontSize: 13,
-                        color: isDark
-                            ? const Color(0xFF9A959F)
-                            : ShukColors.inkMuted,
+                        color: ShukColors.inkMuted,
                       ),
                     ),
                   ],
@@ -473,10 +449,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: isDark ? ShukColors.surfaceDark : Colors.white,
+                color: scheme.surface,
                 borderRadius: ShukRadius.card,
                 border: Border.all(
-                  color: isDark ? const Color(0xFF404347) : ShukColors.line,
+                  color: scheme.outlineVariant,
                 ),
               ),
               child: Column(
@@ -487,7 +463,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
-                      color: isDark ? Colors.white : ShukColors.ink,
+                      color: scheme.onSurface,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -528,13 +504,13 @@ class _ProfileTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const tabs = ['My Posts', 'Saved', 'Liked'];
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final scheme = Theme.of(context).colorScheme;
 
     return Container(
       decoration: BoxDecoration(
         border: Border(
           bottom: BorderSide(
-            color: isDark ? const Color(0xFF404347) : const Color(0xFFEDF1EC),
+            color: scheme.outlineVariant,
             width: 1,
           ),
         ),
@@ -558,10 +534,8 @@ class _ProfileTabs extends StatelessWidget {
                               ? FontWeight.w700
                               : FontWeight.w500,
                           color: i == selected
-                              ? (isDark ? Colors.white : ShukColors.ink)
-                              : (isDark
-                                    ? const Color(0xFFB9B4BF)
-                                    : ShukColors.inkMuted),
+                              ? scheme.onSurface
+                              : ShukColors.inkMuted,
                         ),
                       ),
                       const SizedBox(height: 10),
@@ -570,7 +544,7 @@ class _ProfileTabs extends StatelessWidget {
                         width: 54,
                         decoration: BoxDecoration(
                           color: i == selected
-                              ? ShukColors.brand
+                              ? scheme.primary
                               : Colors.transparent,
                           borderRadius: BorderRadius.circular(2),
                         ),
@@ -581,55 +555,6 @@ class _ProfileTabs extends StatelessWidget {
               ),
             ),
         ],
-      ),
-    );
-  }
-}
-
-class _StatsPanel extends StatelessWidget {
-  const _StatsPanel({required this.karma, required this.karmaLabel});
-
-  final String karma;
-  final String karmaLabel;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Center(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 12),
-        decoration: BoxDecoration(
-          color: isDark ? ShukColors.surfaceDark : Colors.white,
-          borderRadius: ShukRadius.card,
-          border: Border.all(
-            color: isDark ? const Color(0xFF404347) : ShukColors.line,
-          ),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              karma,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w800,
-                color: isDark ? Colors.white : ShukColors.ink,
-                letterSpacing: -0.4,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              karmaLabel,
-              style: TextStyle(
-                fontSize: 13,
-                color: isDark ? const Color(0xFFB9B4BF) : ShukColors.inkMuted,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

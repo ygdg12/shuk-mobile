@@ -223,26 +223,27 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
     final avatarUrl = profile['avatarUrl'] as String?;
     final bannerUrl = profile['bannerUrl'] as String?;
     final tags = (profile['tags'] as List?) ?? const [];
-    final karma = asInt(profile['karmaScore']);
     final joined = relativeTime(profile['createdAt'] as String?);
+    final themeColor = Theme.of(context).colorScheme.primary;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
-        padding: const EdgeInsets.only(bottom: 6),
+        padding: const EdgeInsets.only(bottom: 24),
         children: [
           ProfileHeader(
             bannerUrl: bannerUrl,
             avatar: Container(
               padding: const EdgeInsets.all(3),
-              decoration:       BoxDecoration(
-                color: ShukColors.brand,
+              decoration: BoxDecoration(
+                color: themeColor,
                 shape: BoxShape.circle,
               ),
               child: Container(
                 padding: const EdgeInsets.all(3),
-                decoration: const BoxDecoration(
-                  color: Colors.white,
+                decoration: BoxDecoration(
+                  color: Theme.of(context).scaffoldBackgroundColor,
                   shape: BoxShape.circle,
                 ),
                 child: UserAvatar(
@@ -256,7 +257,7 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
               children: [
                 Text(
                   'u/$username',
-                  style:       TextStyle(
+                  style: TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.w800,
                     letterSpacing: -0.4,
@@ -267,7 +268,7 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
                   const SizedBox(height: 4),
                   Text(
                     'Joined $joined ago',
-                    style:       TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
                       color: ShukColors.inkMuted,
                     ),
@@ -277,16 +278,130 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+            child: _isSelf(session)
+                ? OutlinedButton.icon(
+                    onPressed: () => context.go('/profile'),
+                    icon: const Icon(Icons.person_outline_rounded, size: 18),
+                    label: const Text('This is you — open your profile'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(44),
+                      backgroundColor: themeColor.withValues(
+                        alpha: isDark ? 0.14 : 0.08,
+                      ),
+                      foregroundColor: isDark ? Colors.white : themeColor,
+                      side: BorderSide(
+                        color: themeColor.withValues(
+                          alpha: isDark ? 0.45 : 0.30,
+                        ),
+                      ),
+                      shape: const RoundedRectangleBorder(
+                        borderRadius: ShukRadius.pill,
+                      ),
+                      textStyle: const TextStyle(
+                        fontFamily: 'Space Grotesk',
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  )
+                : Row(
+                    children: [
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: _busy != null ? null : _message,
+                          icon: _busy == 'message'
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Icon(
+                                  Icons.chat_bubble_rounded,
+                                  size: 17,
+                                ),
+                          label: const Text(
+                            'Send message',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(0, 44),
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            backgroundColor: themeColor,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            shape: const RoundedRectangleBorder(
+                              borderRadius: ShukRadius.pill,
+                            ),
+                            textStyle: const TextStyle(
+                              fontFamily: 'Space Grotesk',
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.1,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _busy != null ? null : _createRoom,
+                          icon: _busy == 'room'
+                              ? SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: themeColor,
+                                  ),
+                                )
+                              : const Icon(
+                                  Icons.groups_rounded,
+                                  size: 18,
+                                ),
+                          label: const Text(
+                            'Create a room',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(0, 44),
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            backgroundColor: themeColor.withValues(
+                              alpha: isDark ? 0.14 : 0.08,
+                            ),
+                            foregroundColor:
+                                isDark ? Colors.white : themeColor,
+                            side: BorderSide(
+                              color: themeColor.withValues(
+                                alpha: isDark ? 0.45 : 0.30,
+                              ),
+                              width: 1.2,
+                            ),
+                            shape: const RoundedRectangleBorder(
+                              borderRadius: ShukRadius.pill,
+                            ),
+                            textStyle: const TextStyle(
+                              fontFamily: 'Space Grotesk',
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.1,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _StatsPanel(
-                  karma: compactCount(karma),
-                  karmaLabel: karma == 1 ? 'karma point' : 'karma points',
-                  tags: tags.length,
-                ),
-                const SizedBox(height: 16),
                 ShukPanel(
                   margin: EdgeInsets.zero,
                   padding: const EdgeInsets.all(16),
@@ -370,154 +485,7 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
                       ],
                     ),
                   ),
-                if (tags.isNotEmpty) const SizedBox(height: 16),
-                if (_isSelf(session))
-                  OutlinedButton.icon(
-                    onPressed: () => context.go('/profile'),
-                    icon: const Icon(Icons.person_outline_rounded, size: 18),
-                    label: const Text('This is you — open your profile'),
-                  )
-                else ...[
-                  FilledButton.icon(
-                    onPressed: _busy != null ? null : _message,
-                    icon: _busy == 'message'
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : const Icon(
-                            Icons.chat_bubble_outline_rounded,
-                            size: 18,
-                          ),
-                    label: const Text('Send message'),
-                  ),
-                  const SizedBox(height: 10),
-                  OutlinedButton.icon(
-                    onPressed: _busy != null ? null : _createRoom,
-                    icon: _busy == 'room'
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2.2),
-                          )
-                        : const Icon(Icons.groups_outlined, size: 18),
-                    label: const Text('Create a room'),
-                  ),
-                ],
               ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StatsPanel extends StatelessWidget {
-  const _StatsPanel({
-    required this.karma,
-    required this.karmaLabel,
-    required this.tags,
-  });
-
-  final String karma;
-  final String karmaLabel;
-  final int tags;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 15, 16, 15),
-      decoration: BoxDecoration(
-        borderRadius: ShukRadius.card,
-        color: ShukColors.dark,
-        boxShadow: [
-          BoxShadow(
-            color: ShukColors.dark.withValues(alpha: 0.14),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          _StatBlock(
-            icon: Icons.local_fire_department_rounded,
-            value: karma,
-            label: karmaLabel,
-          ),
-          Container(
-            width: 1,
-            height: 64,
-            color: Colors.white.withValues(alpha: 0.10),
-          ),
-          _StatBlock(
-            icon: Icons.sell_outlined,
-            value: '$tags',
-            label: tags == 1 ? 'special tag' : 'special tags',
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StatBlock extends StatelessWidget {
-  const _StatBlock({
-    required this.icon,
-    required this.value,
-    required this.label,
-  });
-
-  final IconData icon;
-  final String value;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 34,
-            height: 34,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: ShukColors.brand.withValues(alpha: 0.16),
-              borderRadius: BorderRadius.circular(11),
-              border: Border.all(
-                color: ShukColors.brand.withValues(alpha: 0.22),
-              ),
-            ),
-            child: Icon(icon, size: 17, color: ShukColors.brand),
-          ),
-          const SizedBox(height: 7),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 21,
-              fontWeight: FontWeight.w800,
-              color: Colors.white,
-              letterSpacing: -0.5,
-              height: 1.1,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 11.5,
-              color: ShukColors.cream.withValues(alpha: 0.68),
-              fontWeight: FontWeight.w500,
             ),
           ),
         ],

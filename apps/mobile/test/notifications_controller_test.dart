@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shuk_mobile/core/realtime_client.dart';
 import 'package:shuk_mobile/features/auth/auth_repository.dart';
 import 'package:shuk_mobile/features/auth/session.dart';
+import 'package:shuk_mobile/features/notifications/notification_routes.dart';
 import 'package:shuk_mobile/features/notifications/notifications_controller.dart';
 import 'package:shuk_mobile/features/notifications/notifications_repository.dart';
 
@@ -131,5 +132,20 @@ void main() {
     await container.read(notificationsProvider.notifier).markAllRead();
     expect(repo.markAllCalls, 1);
     expect(container.read(notificationsProvider).unreadCount, 0);
+  });
+
+  test('routes room request notifications to inbox rooms tab', () {
+    expect(
+      routeForNotification('room_invite', {
+        'requestId': 'req1',
+        'roomName': 'Night owls',
+        'isRoomRequest': true,
+      }),
+      '/inbox?tab=rooms',
+    );
+    expect(
+      routeForNotification('room_invite', {'roomId': 'room1'}),
+      '/chats/room/room1',
+    );
   });
 }

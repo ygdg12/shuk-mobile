@@ -366,7 +366,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   // ── Widget Builders ──────────────────────────────────────────────────────
 
   Widget _buildLogoEmblem() {
-    return const Center(child: ShukLogo(size: 38, dark: true, useAsset: true));
+    return const Center(child: ShukLogo(size: 38, dark: false, useAsset: true));
   }
 
   Widget _buildErrorBanner() {

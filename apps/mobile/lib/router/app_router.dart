@@ -193,7 +193,14 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(path: '/inbox', builder: (_, _) => const InboxScreen()),
+              GoRoute(
+                path: '/inbox',
+                builder: (_, state) => InboxScreen(
+                  initialTab: state.uri.queryParameters['tab'] == 'rooms'
+                      ? 1
+                      : 0,
+                ),
+              ),
             ],
           ),
           StatefulShellBranch(

@@ -3,17 +3,20 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
   Block,
   LoKey,
   LoKeyStatus,
+  NotificationType,
   RoomRequest,
   RoomRequestStatus,
   User,
 } from '@shuk/shared';
 import { In, Repository } from 'typeorm';
+import { NotificationsService } from '../notifications/notifications.service';
 import { RoomsGateway } from './rooms.gateway';
 import { RoomsService } from './rooms.service';
 
@@ -37,6 +40,7 @@ export class RoomRequestsService {
     @InjectRepository(LoKey) private loKeys: Repository<LoKey>,
     private rooms: RoomsService,
     private gateway: RoomsGateway,
+    @Optional() private notifications?: NotificationsService,
   ) {}
 
   async create(
@@ -97,6 +101,15 @@ export class RoomRequestsService {
       event: 'created',
       request: shaped,
     });
+    const requester = shaped['requester'] as { username?: string | null } | undefined;
+    if (this.notifications) {
+      await this.notifications.create(invitee.id, NotificationType.ROOM_INVITE, {
+        requestId: request.id,
+        roomName: request.name,
+        actorUsername: requester?.username ?? null,
+        isRoomRequest: true,
+      });
+    }
     return shaped;
   }
 

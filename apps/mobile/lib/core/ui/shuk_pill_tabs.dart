@@ -24,7 +24,12 @@ class ShukPillTabs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final activeBg = scheme.primary;
+    final inactiveBg = scheme.primary.withValues(alpha: isDark ? 0.16 : 0.10);
+    final inactiveFg = scheme.onSurface.withValues(alpha: isDark ? 0.78 : 0.72);
     return Container(
       color: Colors.transparent,
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
@@ -43,16 +48,12 @@ class ShukPillTabs extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(vertical: 9),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: i == selected
-                          ? ShukColors.brand
-                          : (isDark
-                              ? ShukColors.fieldDark
-                              : ShukColors.dustyRose.withValues(alpha: 0.35)),
+                      color: i == selected ? activeBg : inactiveBg,
                       borderRadius: ShukRadius.pill,
                       boxShadow: i == selected
                           ? [
                               BoxShadow(
-                                color: ShukColors.brand.withValues(alpha: 0.3),
+                                color: activeBg.withValues(alpha: 0.30),
                                 blurRadius: 8,
                                 offset: const Offset(0, 3),
                               ),
@@ -66,11 +67,7 @@ class ShukPillTabs extends StatelessWidget {
                           Icon(
                             icons![i],
                             size: 15,
-                            color: i == selected
-                                ? Colors.white
-                                : (isDark
-                                    ? const Color(0xFFB9B4BF)
-                                    : ShukColors.inkMuted),
+                            color: i == selected ? Colors.white : inactiveFg,
                           ),
                           const SizedBox(width: 5),
                         ],
@@ -85,9 +82,7 @@ class ShukPillTabs extends StatelessWidget {
                               letterSpacing: -0.1,
                               color: i == selected
                                   ? Colors.white
-                                  : (isDark
-                                      ? const Color(0xFFB9B4BF)
-                                      : ShukColors.ink),
+                                  : scheme.onSurface,
                             ),
                           ),
                         ),
@@ -103,7 +98,7 @@ class ShukPillTabs extends StatelessWidget {
                             decoration: BoxDecoration(
                               color: i == selected
                                   ? Colors.white.withValues(alpha: 0.28)
-                                  : Theme.of(context).colorScheme.primary,
+                                  : activeBg,
                               borderRadius: ShukRadius.pill,
                             ),
                             child: Text(

@@ -43,18 +43,17 @@ class ShukPostCard extends StatelessWidget {
     final media = asMapList(post['media']);
     final mediaUrl = media.isEmpty ? null : media.first['url'] as String?;
 
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final displayName = (username != null && username.isNotEmpty)
         ? username
         : 'Anonymous';
 
     return Material(
-      color: isDark ? ShukColors.surfaceDark : ShukColors.surface,
+      color: scheme.surface,
       shape: RoundedRectangleBorder(
         borderRadius: ShukRadius.card,
-        side: BorderSide(
-          color: isDark ? const Color(0xFF404347) : ShukColors.line,
-        ),
+        side: BorderSide(color: scheme.outlineVariant),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -94,7 +93,7 @@ class ShukPostCard extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w700,
-                              color: isDark ? Colors.white : ShukColors.ink,
+                              color: scheme.onSurface,
                               letterSpacing: -0.2,
                             ),
                           ),
@@ -132,7 +131,7 @@ class ShukPostCard extends StatelessWidget {
                     fontSize: 15.5,
                     fontWeight: FontWeight.w700,
                     height: 1.35,
-                    color: isDark ? Colors.white : ShukColors.ink,
+                    color: scheme.onSurface,
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -143,9 +142,7 @@ class ShukPostCard extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 14.5,
                     height: 1.45,
-                    color: isDark
-                        ? const Color(0xFFDDD9E2)
-                        : ShukColors.ink,
+                    color: ShukColors.inkMuted,
                   ),
                 ),
               ] else if (title.isNotEmpty) ...[
@@ -157,7 +154,7 @@ class ShukPostCard extends StatelessWidget {
                     fontSize: 15,
                     fontWeight: FontWeight.w500,
                     height: 1.4,
-                    color: isDark ? Colors.white : ShukColors.ink,
+                    color: scheme.onSurface,
                   ),
                 ),
               ] else if (body.isNotEmpty) ...[
@@ -169,7 +166,7 @@ class ShukPostCard extends StatelessWidget {
                     fontSize: 15,
                     fontWeight: FontWeight.w500,
                     height: 1.4,
-                    color: isDark ? Colors.white : ShukColors.ink,
+                    color: scheme.onSurface,
                   ),
                 ),
               ],
@@ -294,20 +291,21 @@ class _LinkChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final host = Uri.tryParse(url)?.host.replaceFirst('www.', '') ?? url;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
       decoration: BoxDecoration(
         color: ShukColors.field,
         borderRadius: BorderRadius.circular(11),
-        border: Border.all(color: ShukColors.line),
+        border: Border.all(color: scheme.outlineVariant),
       ),
       child: Row(
         children: [
-          const Icon(
+          Icon(
             Icons.link_rounded,
             size: 14,
-            color: Color(0xFF0EA5E9),
+            color: scheme.primary,
           ),
           const SizedBox(width: 7),
           Expanded(

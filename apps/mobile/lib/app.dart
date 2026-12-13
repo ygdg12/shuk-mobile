@@ -23,8 +23,10 @@ class ShukApp extends ConsumerStatefulWidget {
 
 class _ShukAppState extends ConsumerState<ShukApp> {
   final _messengerKey = GlobalKey<ScaffoldMessengerState>();
+  final Map<String, DateTime> _seenAlerts = {};
   StreamSubscription<RemoteMessage>? _pushSub;
   StreamSubscription<RemoteMessage>? _openedSub;
+  StreamSubscription<Map<String, dynamic>>? _roomRequestSub;
 
   @override
   void initState() {
@@ -34,6 +36,10 @@ class _ShukAppState extends ConsumerState<ShukApp> {
     _openedSub = FirebaseMessaging.onMessageOpenedApp.listen((message) {
       unawaited(_openFromPush(message.data));
     });
+    _roomRequestSub = ref
+        .read(realtimeProvider)
+        .roomRequestEvents
+        .listen(_onRoomRequest);
     unawaited(
       push.initialMessage().then((message) async {
         if (message == null) return;
@@ -41,6 +47,77 @@ class _ShukAppState extends ConsumerState<ShukApp> {
         unawaited(_openFromPush(message.data));
       }),
     );
+  }
+
+  bool _markAlertSeen(String key) {
+    final now = DateTime.now();
+    _seenAlerts.removeWhere((_, ts) => now.difference(ts).inSeconds > 30);
+    if (_seenAlerts.containsKey(key)) return false;
+    _seenAlerts[key] = now;
+    return true;
+  }
+
+  void _onRoomRequest(Map<String, dynamic> event) {
+    if (!mounted || !ref.read(sessionProvider).isRegistered) return;
+    final kind = event['event'] as String?;
+    switch (kind) {
+      case 'created':
+        final request = asMap(event['request']) ?? const {};
+        final id = request['id'] as String?;
+        final name = request['name'] as String?;
+        final requester = asMap(request['requester']) ?? const {};
+        final username = requester['username'] as String?;
+        final dedupeKey = 'req:${id ?? '${username ?? ''}:${name ?? ''}'}';
+        if (!_markAlertSeen(dedupeKey)) return;
+        final who = username != null && username.isNotEmpty
+            ? 'u/$username'
+            : 'Someone';
+        final label = name != null && name.isNotEmpty ? '“$name”' : 'a room';
+        _messengerKey.currentState?.showSnackBar(
+          SnackBar(
+            content: Text('$who wants to create $label with you'),
+            duration: const Duration(seconds: 6),
+            action: SnackBarAction(
+              label: 'View',
+              onPressed: () => ref.read(routerProvider).go('/inbox?tab=rooms'),
+            ),
+          ),
+        );
+      case 'accepted':
+        final room = asMap(event['room']) ?? const {};
+        final roomId = room['roomId'] as String?;
+        final name = room['name'] as String?;
+        _messengerKey.currentState?.showSnackBar(
+          SnackBar(
+            content: Text(
+              name != null && name.isNotEmpty
+                  ? 'Room “$name” is ready'
+                  : 'Your room request was accepted',
+            ),
+            duration: const Duration(seconds: 5),
+            action: roomId == null
+                ? null
+                : SnackBarAction(
+                    label: 'Open',
+                    onPressed: () => ref
+                        .read(routerProvider)
+                        .push('/chats/room/$roomId', extra: room),
+                  ),
+          ),
+        );
+      case 'declined':
+        final name = event['name'] as String?;
+        _messengerKey.currentState?.showSnackBar(
+          SnackBar(
+            content: Text(
+              name != null && name.isNotEmpty
+                  ? 'Room request “$name” was declined'
+                  : 'Your room request was declined',
+            ),
+            duration: const Duration(seconds: 4),
+          ),
+        );
+    }
   }
 
   Future<void> _openFromPush(Map<String, dynamic> data) async {
@@ -54,7 +131,11 @@ class _ShukAppState extends ConsumerState<ShukApp> {
     }
     unawaited(ref.read(notificationsProvider.notifier).refresh());
     if (!mounted || route == null) return;
-    ref.read(routerProvider).push(route);
+    if (route.startsWith('/inbox')) {
+      ref.read(routerProvider).go(route);
+    } else {
+      ref.read(routerProvider).push(route);
+    }
   }
 
   Future<String?> _routeFromPush(Map<String, dynamic> data) async {
@@ -82,11 +163,14 @@ class _ShukAppState extends ConsumerState<ShukApp> {
   void dispose() {
     _pushSub?.cancel();
     _openedSub?.cancel();
+    _roomRequestSub?.cancel();
     super.dispose();
   }
 
   void _showPush(RemoteMessage message) {
     unawaited(ref.read(notificationsProvider.notifier).refresh());
+    final requestId = message.data['requestId'] as String?;
+    if (requestId != null && !_markAlertSeen('req:$requestId')) return;
     final notification = message.notification;
     final text = notification?.title ?? message.data['type'] as String?;
     if (text == null) return;
@@ -114,14 +198,22 @@ class _ShukAppState extends ConsumerState<ShukApp> {
     final themeName = ref.watch(selectedThemeProvider);
     final themeMode = ref.watch(themeModeProvider);
     final palette = paletteByName(themeName) ?? appPalettes.first;
+    final effectiveDark =
+        palette.isDark ||
+        themeMode == ThemeMode.dark ||
+        (themeMode == ThemeMode.system &&
+            MediaQuery.platformBrightnessOf(context) == Brightness.dark);
+    final lightPalette = palette.withBrightness(Brightness.light);
+    final darkPalette = palette.withBrightness(Brightness.dark);
+    final lightTheme = buildTheme(lightPalette);
+    final darkTheme = buildTheme(darkPalette);
+    ShukPaletteStore.current = effectiveDark ? darkPalette : lightPalette;
     return MaterialApp.router(
       scaffoldMessengerKey: _messengerKey,
       title: 'Shuk',
       debugShowCheckedModeBanner: false,
-      theme: buildTheme(
-        palette.isDark ? palette.withBrightness(Brightness.light) : palette,
-      ),
-      darkTheme: buildDarkTheme(palette),
+      theme: lightTheme,
+      darkTheme: darkTheme,
       themeMode: palette.isDark ? ThemeMode.dark : themeMode,
       routerConfig: router,
     );

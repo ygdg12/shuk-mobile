@@ -143,6 +143,13 @@ class _ShukCurvedNavBarState extends State<ShukCurvedNavBar>
   @override
   Widget build(BuildContext context) {
     final bottomPadding = MediaQuery.of(context).padding.bottom;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final activeAccent = widget.activeColor ?? scheme.primary;
+    final inactiveInk = widget.activeColor != null
+        ? widget.inactiveColor
+        : scheme.onSurface.withValues(alpha: isDark ? 0.56 : 0.52);
     const barHeight = 68.0;
     const bubbleSize = 54.0;
     const bubbleRadius = bubbleSize / 2;
@@ -151,7 +158,6 @@ class _ShukCurvedNavBarState extends State<ShukCurvedNavBar>
       padding: EdgeInsets.fromLTRB(16, 0, 16, math.max(bottomPadding, 10)),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final isDark = Theme.of(context).brightness == Brightness.dark;
           final barWidth = constraints.maxWidth;
           final itemCount = widget.items.length;
           final itemWidth = barWidth / itemCount;
@@ -179,15 +185,16 @@ class _ShukCurvedNavBarState extends State<ShukCurvedNavBar>
                           filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
                           child: Container(
                             decoration: BoxDecoration(
-                              color: isDark
-                                  ? const Color(0xFF29272B)
-                                        .withValues(alpha: 0.85)
-                                  : Colors.white.withValues(alpha: 0.82),
+                              color: scheme.surface.withValues(
+                                alpha: isDark ? 0.90 : 0.88,
+                              ),
                               border: Border(
                                 top: BorderSide(
                                   color: isDark
                                       ? Colors.white.withValues(alpha: 0.08)
-                                      : Colors.white.withValues(alpha: 0.4),
+                                      : scheme.outlineVariant.withValues(
+                                          alpha: 0.6,
+                                        ),
                                   width: 1,
                                 ),
                               ),
@@ -197,7 +204,7 @@ class _ShukCurvedNavBarState extends State<ShukCurvedNavBar>
                                 activeCenter: activeCenter,
                                 backgroundColor: Colors.transparent,
                                 shadowColor: Colors.black.withValues(
-                                  alpha: isDark ? 0.2 : 0.05,
+                                  alpha: isDark ? 0.22 : 0.06,
                                 ),
                                 isDark: isDark,
                               ),
@@ -231,12 +238,10 @@ class _ShukCurvedNavBarState extends State<ShukCurvedNavBar>
                           height: bubbleSize,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: widget.resolvedActiveColor,
+                            color: activeAccent,
                             boxShadow: [
                               BoxShadow(
-                                color: widget.resolvedActiveColor.withValues(
-                                  alpha: 0.42,
-                                ),
+                                color: activeAccent.withValues(alpha: 0.42),
                                 blurRadius: 16,
                                 offset: const Offset(0, 6),
                               ),
@@ -280,7 +285,7 @@ class _ShukCurvedNavBarState extends State<ShukCurvedNavBar>
                                     : Center(
                                         child: item.badge > 0
                                             ? Badge(
-                                                backgroundColor: widget.resolvedActiveColor,
+                                                backgroundColor: activeAccent,
                                                 textColor: Colors.white,
                                                 label: Text(
                                                   item.badge > 99
@@ -293,13 +298,13 @@ class _ShukCurvedNavBarState extends State<ShukCurvedNavBar>
                                                 child: Icon(
                                                   item.icon,
                                                   size: 23,
-                                                  color: widget.inactiveColor,
+                                                  color: inactiveInk,
                                                 ),
                                               )
                                             : Icon(
                                                 item.icon,
                                                 size: 23,
-                                                color: widget.inactiveColor,
+                                                color: inactiveInk,
                                               ),
                                       ),
                               ),
@@ -312,9 +317,7 @@ class _ShukCurvedNavBarState extends State<ShukCurvedNavBar>
                                   fontWeight: isSelected
                                       ? FontWeight.w700
                                       : FontWeight.w500,
-                                  color: isSelected
-                                      ? widget.resolvedActiveColor
-                                      : widget.inactiveColor,
+                                  color: isSelected ? activeAccent : inactiveInk,
                                   letterSpacing: -0.2,
                                 ),
                               ),
@@ -495,5 +498,7 @@ class _CurvedBarPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _CurvedBarPainter oldDelegate) =>
       oldDelegate.activeCenter != activeCenter ||
-      oldDelegate.backgroundColor != backgroundColor;
+      oldDelegate.backgroundColor != backgroundColor ||
+      oldDelegate.isDark != isDark ||
+      oldDelegate.shadowColor != shadowColor;
 }

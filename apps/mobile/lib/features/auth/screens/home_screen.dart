@@ -15,6 +15,7 @@ import '../../../core/ui/states.dart';
 import '../../../core/ui/user_avatar.dart';
 import '../../ads/ads_repository.dart';
 import '../../feed/feed_repository.dart';
+import '../../notifications/notifications_controller.dart';
 import '../session.dart';
 import '../widgets/sign_in_sheet.dart';
 
@@ -179,6 +180,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final themeName = ref.watch(selectedThemeProvider);
     ref.watch(themeModeProvider);
     final palette = paletteByName(themeName) ?? appPalettes.first;
+    final unread = session.isRegistered
+        ? ref.watch(notificationsProvider.select((s) => s.unreadCount))
+        : 0;
     // The first load can finish before a signup restores its session. Reload as
     // soon as the account changes so a new member gets their personalised feed.
     ref.listen(sessionProvider.select((s) => s.username), (_, _) => _load());
@@ -188,7 +192,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         actions: [
           IconButton(
             tooltip: 'Notifications',
-            icon: const Icon(Icons.notifications_none_rounded),
+            icon: unread > 0
+                ? Badge(
+                    backgroundColor: palette.brand,
+                    textColor: Colors.white,
+                    label: Text(
+                      unread > 99 ? '99+' : '$unread',
+                      style: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    child: const Icon(Icons.notifications_none_rounded),
+                  )
+                : const Icon(Icons.notifications_none_rounded),
             onPressed: () => _openNotifications(session),
           ),
           Padding(
@@ -325,11 +342,11 @@ class _QuickPostBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
       child: Material(
-        color: isDark ? ShukColors.surfaceDark : Colors.white,
+        color: scheme.surface,
         borderRadius: ShukRadius.pill,
         elevation: 0,
         child: InkWell(
@@ -339,23 +356,21 @@ class _QuickPostBar extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             decoration: BoxDecoration(
               borderRadius: ShukRadius.pill,
-              border: Border.all(
-                color: isDark ? const Color(0xFF404347) : ShukColors.line,
-              ),
+              border: Border.all(color: scheme.outlineVariant),
             ),
             child: Row(
               children: [
                 Icon(
                   Icons.edit_outlined,
                   size: 18,
-                  color: isDark ? const Color(0xFF9A959F) : ShukColors.inkFaint,
+                  color: ShukColors.inkFaint,
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     'Share your thoughts...',
                     style: TextStyle(
-                      color: isDark ? const Color(0xFF9A959F) : ShukColors.inkFaint,
+                      color: ShukColors.inkFaint,
                       fontSize: 14,
                     ),
                   ),
@@ -363,8 +378,8 @@ class _QuickPostBar extends StatelessWidget {
                 Container(
                   width: 32,
                   height: 32,
-                  decoration:       BoxDecoration(
-                    color: ShukColors.brand,
+                  decoration: BoxDecoration(
+                    color: scheme.primary,
                     shape: BoxShape.circle,
                   ),
                   child: const Icon(
@@ -391,13 +406,14 @@ class _GuestBanner extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 8, 16, 2),
       padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
       decoration: BoxDecoration(
-        color: ShukColors.brandSoft,
+        color: scheme.primary.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: ShukColors.brand.withValues(alpha: 0.16)),
+        border: Border.all(color: scheme.primary.withValues(alpha: 0.22)),
       ),
       child: Row(
         children: [
@@ -406,16 +422,16 @@ class _GuestBanner extends ConsumerWidget {
             height: 30,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: scheme.surface,
               shape: BoxShape.circle,
               border: Border.all(
-                color: ShukColors.brand.withValues(alpha: 0.18),
+                color: scheme.primary.withValues(alpha: 0.22),
               ),
             ),
-            child:       Icon(
+            child: Icon(
               Icons.visibility_outlined,
               size: 16,
-              color: ShukColors.brand,
+              color: scheme.primary,
             ),
           ),
           const SizedBox(width: 10),

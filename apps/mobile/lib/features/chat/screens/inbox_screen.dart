@@ -23,7 +23,9 @@ import '../chat_repository.dart';
 ///        followed by all the rooms the member is in.
 /// Notifications are directly accessible from the AppBar badge icon.
 class InboxScreen extends ConsumerStatefulWidget {
-  const InboxScreen({super.key});
+  const InboxScreen({super.key, this.initialTab = 0});
+
+  final int initialTab;
 
   @override
   ConsumerState<InboxScreen> createState() => _InboxScreenState();
@@ -36,7 +38,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     Icons.meeting_room_outlined,
   ];
 
-  int _tab = 0;
+  late int _tab = widget.initialTab;
   List<Map<String, dynamic>> _incoming = [];
   List<Map<String, dynamic>> _outgoing = [];
   List<Map<String, dynamic>> _conversations = [];
@@ -52,11 +54,20 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
   @override
   void initState() {
     super.initState();
+    _tab = widget.initialTab;
     _load();
     final realtime = ref.read(realtimeProvider);
     _requestEvents = realtime.roomRequestEvents.listen((_) => _load());
     _messageEvents = realtime.dmEvents.listen((_) => _load());
     _roomEvents = realtime.roomEvents.listen((_) => _load());
+  }
+
+  @override
+  void didUpdateWidget(covariant InboxScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialTab != oldWidget.initialTab && widget.initialTab != _tab) {
+      setState(() => _tab = widget.initialTab);
+    }
   }
 
   @override
@@ -792,8 +803,8 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     final description = (room['description'] as String? ?? '').trim();
     final isOwner = room['role'] == 'owner';
     final isPrivate = room['isPrivate'] == true;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final themeColor = Theme.of(context).colorScheme.primary;
+    final scheme = Theme.of(context).colorScheme;
+    final themeColor = scheme.primary;
 
     return InkWell(
       onTap: () async {
@@ -836,7 +847,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                           style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
-                            color: isDark ? Colors.white : ShukColors.ink,
+                            color: scheme.onSurface,
                           ),
                         ),
                       ),
@@ -880,9 +891,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 13,
-                      color: isDark
-                          ? const Color(0xFFB9B4BF)
-                          : ShukColors.inkMuted,
+                      color: ShukColors.inkMuted,
                     ),
                   ),
                 ],
@@ -892,7 +901,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
             Icon(
               Icons.chevron_right_rounded,
               size: 18,
-              color: isDark ? const Color(0xFFB9B4BF) : ShukColors.inkFaint,
+              color: ShukColors.inkFaint,
             ),
           ],
         ),
@@ -906,8 +915,8 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     final avatarUrl = peer['avatarUrl'] as String?;
     final lastAt = conversation['lastMessageAt'] as String?;
     final lastMsg = (conversation['lastMessage'] as String? ?? '').trim();
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final themeColor = Theme.of(context).colorScheme.primary;
+    final scheme = Theme.of(context).colorScheme;
+    final themeColor = scheme.primary;
 
     return InkWell(
       onTap: () async {
@@ -934,7 +943,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                           style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
-                            color: isDark ? Colors.white : ShukColors.ink,
+                            color: scheme.onSurface,
                           ),
                         ),
                       ),
@@ -962,9 +971,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 13,
-                            color: isDark
-                                ? const Color(0xFFB9B4BF)
-                                : ShukColors.inkMuted,
+                            color: ShukColors.inkMuted,
                           ),
                         ),
                       ),
@@ -986,7 +993,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
             Icon(
               Icons.chevron_right_rounded,
               size: 18,
-              color: isDark ? const Color(0xFFB9B4BF) : ShukColors.inkFaint,
+              color: ShukColors.inkFaint,
             ),
           ],
         ),
@@ -1157,14 +1164,15 @@ class _OutgoingRequestCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final invitee = asMap(request['invitee']) ?? const {};
     final username = invitee['username'] as String?;
     final name = request['name'] as String? ?? 'a new room';
     return Material(
-      color: ShukColors.surface,
+      color: scheme.surface,
       shape: RoundedRectangleBorder(
         borderRadius: ShukRadius.card,
-        side: BorderSide(color: ShukColors.line),
+        side: BorderSide(color: scheme.outlineVariant),
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),

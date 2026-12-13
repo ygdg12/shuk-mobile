@@ -37,17 +37,17 @@ class ShukPalette {
 
   bool get isDark => brightness == Brightness.dark;
 
-  ShukPalette withBrightness(Brightness value) => ShukPalette(
-        name: name,
-        label: label,
-        seed: seed,
-        brightness: value,
-        canvasColor: canvasColor,
-        surfaceColor: surfaceColor,
-        inkColor: inkColor,
-        brandColor: brandColor,
-        accentColor: accentColor,
-      );
+  ShukPalette withBrightness(Brightness value) {
+    if (value == brightness) return this;
+    return ShukPalette(
+      name: name,
+      label: label,
+      seed: seed,
+      brightness: value,
+      brandColor: brandColor,
+      accentColor: accentColor,
+    );
+  }
 
   Color _shade(Color color, double amount) =>
       Color.lerp(color, Colors.black, amount)!;
@@ -62,13 +62,19 @@ class ShukPalette {
       surfaceColor ?? (isDark ? const Color(0xFF35333A) : Colors.white);
   Color get canvas =>
       canvasColor ?? (isDark ? const Color(0xFF29272B) : const Color(0xFFF8F6F2));
-  Color get line => isDark ? const Color(0xFF3E3C42) : const Color(0xFFE9E5E0);
-  Color get lineSoft => isDark ? const Color(0xFF35333A) : const Color(0xFFF2EFEB);
-  Color get field => isDark ? const Color(0xFF35333A) : const Color(0xFFF3F1ED);
+  Color get line => isDark
+      ? Color.lerp(surface, Colors.white, 0.11)!
+      : const Color(0xFFE9E5E0);
+  Color get lineSoft => isDark
+      ? Color.lerp(surface, Colors.white, 0.06)!
+      : const Color(0xFFF2EFEB);
+  Color get field => isDark
+      ? Color.lerp(canvas, surface, 0.65)!
+      : const Color(0xFFF3F1ED);
   Color get ink =>
       inkColor ?? (isDark ? const Color(0xFFF8F6F2) : const Color(0xFF29272B));
-  Color get inkMuted => isDark ? const Color(0xFFB9B4BF) : const Color(0xFF6B6670);
-  Color get inkFaint => isDark ? const Color(0xFF8E8A93) : const Color(0xFF9A959F);
+  Color get inkMuted => ink.withValues(alpha: isDark ? 0.72 : 0.68);
+  Color get inkFaint => ink.withValues(alpha: isDark ? 0.50 : 0.46);
   Color get brand => primary;
   Color get brandDark => isDark ? _tint(primary, 0.34) : _shade(primary, 0.24);
   Color get brandSoft => primary.withValues(alpha: isDark ? 0.24 : 0.14);
@@ -88,6 +94,7 @@ class ShukPalette {
 }
 
 const appPalettes = <ShukPalette>[
+  // 5 Light Themes
   ShukPalette(
     name: 'light',
     label: 'Light',
@@ -100,116 +107,6 @@ const appPalettes = <ShukPalette>[
     accentColor: Color(0xFFB9A7D5),
   ),
   ShukPalette(
-    name: 'dark',
-    label: 'Dark',
-    seed: Color(0xFF8B6FA8),
-    brightness: Brightness.dark,
-    canvasColor: Color(0xFF29272B),
-    surfaceColor: Color(0xFF35333A),
-    inkColor: Colors.white,
-    brandColor: Color(0xFF8B6FA8),
-    accentColor: Color(0xFFB9A7D5),
-  ),
-  ShukPalette(
-    name: 'cupcake',
-    label: 'Cupcake',
-    seed: Color(0xFF65C3C8),
-    brightness: Brightness.light,
-    canvasColor: Color(0xFFFAF7F5),
-    surfaceColor: Colors.white,
-    inkColor: Color(0xFF291334),
-    brandColor: Color(0xFF65C3C8),
-    accentColor: Color(0xFFEF9FBC),
-  ),
-  ShukPalette(
-    name: 'bumblebee',
-    label: 'Bumblebee',
-    seed: Color(0xFFE0A82E),
-    brightness: Brightness.light,
-    canvasColor: Color(0xFFFFFDF5),
-    surfaceColor: Colors.white,
-    inkColor: Color(0xFF18181B),
-    brandColor: Color(0xFFE0A82E),
-    accentColor: Color(0xFFF9D72F),
-  ),
-  ShukPalette(
-    name: 'emerald',
-    label: 'Emerald',
-    seed: Color(0xFF66CC8A),
-    brightness: Brightness.light,
-    canvasColor: Color(0xFFF7FCF9),
-    surfaceColor: Colors.white,
-    inkColor: Color(0xFF1E293B),
-    brandColor: Color(0xFF66CC8A),
-    accentColor: Color(0xFF377CFB),
-  ),
-  ShukPalette(
-    name: 'corporate',
-    label: 'Corporate',
-    seed: Color(0xFF4B6BFB),
-    brightness: Brightness.light,
-    canvasColor: Color(0xFFF8FAFC),
-    surfaceColor: Colors.white,
-    inkColor: Color(0xFF0F172A),
-    brandColor: Color(0xFF4B6BFB),
-    accentColor: Color(0xFF7B92B2),
-  ),
-  ShukPalette(
-    name: 'synthwave',
-    label: 'Synthwave',
-    seed: Color(0xFFE779C1),
-    brightness: Brightness.dark,
-    canvasColor: Color(0xFF1A103C),
-    surfaceColor: Color(0xFF2D1B69),
-    inkColor: Color(0xFFFEE7F0),
-    brandColor: Color(0xFFE779C1),
-    accentColor: Color(0xFF58C7F3),
-  ),
-  ShukPalette(
-    name: 'retro',
-    label: 'Retro',
-    seed: Color(0xFFEF9995),
-    brightness: Brightness.light,
-    canvasColor: Color(0xFFECE3CA),
-    surfaceColor: Color(0xFFF5EEDB),
-    inkColor: Color(0xFF2E282A),
-    brandColor: Color(0xFFEF9995),
-    accentColor: Color(0xFFA4CBB4),
-  ),
-  ShukPalette(
-    name: 'cyberpunk',
-    label: 'Cyberpunk',
-    seed: Color(0xFFFF7598),
-    brightness: Brightness.light,
-    canvasColor: Color(0xFFFFFBE0),
-    surfaceColor: Colors.white,
-    inkColor: Color(0xFF1A1A1A),
-    brandColor: Color(0xFFFF7598),
-    accentColor: Color(0xFF75D1F0),
-  ),
-  ShukPalette(
-    name: 'valentine',
-    label: 'Valentine',
-    seed: Color(0xFFE96D7B),
-    brightness: Brightness.light,
-    canvasColor: Color(0xFFFFF0F2),
-    surfaceColor: Colors.white,
-    inkColor: Color(0xFF4A1521),
-    brandColor: Color(0xFFE96D7B),
-    accentColor: Color(0xFFA991F7),
-  ),
-  ShukPalette(
-    name: 'halloween',
-    label: 'Halloween',
-    seed: Color(0xFFF28C18),
-    brightness: Brightness.dark,
-    canvasColor: Color(0xFF1E1E1E),
-    surfaceColor: Color(0xFF2C2C2C),
-    inkColor: Color(0xFFF7F7F7),
-    brandColor: Color(0xFFF28C18),
-    accentColor: Color(0xFF6D3A9C),
-  ),
-  ShukPalette(
     name: 'garden',
     label: 'Garden',
     seed: Color(0xFF5C7F67),
@@ -218,183 +115,18 @@ const appPalettes = <ShukPalette>[
     surfaceColor: Colors.white,
     inkColor: Color(0xFF1C2820),
     brandColor: Color(0xFF5C7F67),
-    accentColor: Color(0xFFECF0F1),
+    accentColor: Color(0xFF8DA995),
   ),
   ShukPalette(
-    name: 'forest',
-    label: 'Forest',
-    seed: Color(0xFF1EB854),
-    brightness: Brightness.dark,
-    canvasColor: Color(0xFF141916),
-    surfaceColor: Color(0xFF1F2823),
-    inkColor: Color(0xFFE6F4ED),
-    brandColor: Color(0xFF1EB854),
-    accentColor: Color(0xFF1DB88E),
-  ),
-  ShukPalette(
-    name: 'aqua',
-    label: 'Aqua',
-    seed: Color(0xFF09ECF3),
-    brightness: Brightness.dark,
-    canvasColor: Color(0xFF1A2634),
-    surfaceColor: Color(0xFF26374A),
-    inkColor: Color(0xFFE6F9FA),
-    brandColor: Color(0xFF09ECF3),
-    accentColor: Color(0xFF966FB3),
-  ),
-  ShukPalette(
-    name: 'lofi',
-    label: 'Lofi',
-    seed: Color(0xFF0D0D0D),
-    brightness: Brightness.light,
-    canvasColor: Color(0xFFF4F4F5),
-    surfaceColor: Colors.white,
-    inkColor: Color(0xFF09090B),
-    brandColor: Color(0xFF18181B),
-    accentColor: Color(0xFF71717A),
-  ),
-  ShukPalette(
-    name: 'pastel',
-    label: 'Pastel',
-    seed: Color(0xFFC084FC),
-    brightness: Brightness.light,
-    canvasColor: Color(0xFFFAF7FD),
-    surfaceColor: Colors.white,
-    inkColor: Color(0xFF2E1065),
-    brandColor: Color(0xFFC084FC),
-    accentColor: Color(0xFFF6CBD1),
-  ),
-  ShukPalette(
-    name: 'fantasy',
-    label: 'Fantasy',
-    seed: Color(0xFF7C3AED),
-    brightness: Brightness.light,
-    canvasColor: Color(0xFFFAF5FF),
-    surfaceColor: Colors.white,
-    inkColor: Color(0xFF3B0764),
-    brandColor: Color(0xFF7C3AED),
-    accentColor: Color(0xFF007EBD),
-  ),
-  ShukPalette(
-    name: 'wireframe',
-    label: 'Wireframe',
-    seed: Color(0xFF71717A),
-    brightness: Brightness.light,
-    canvasColor: Color(0xFFF8F9FA),
-    surfaceColor: Colors.white,
-    inkColor: Color(0xFF18181B),
-    brandColor: Color(0xFF52525B),
-    accentColor: Color(0xFFA1A1AA),
-  ),
-  ShukPalette(
-    name: 'black',
-    label: 'Black',
-    seed: Color(0xFFE4E4E7),
-    brightness: Brightness.dark,
-    canvasColor: Colors.black,
-    surfaceColor: Color(0xFF141416),
-    inkColor: Colors.white,
-    brandColor: Color(0xFFE4E4E7),
-    accentColor: Color(0xFFA1A1AA),
-  ),
-  ShukPalette(
-    name: 'luxury',
-    label: 'Luxury',
-    seed: Color(0xFFD4AF37),
-    brightness: Brightness.dark,
-    canvasColor: Color(0xFF09090B),
-    surfaceColor: Color(0xFF18181B),
-    inkColor: Color(0xFFF5F5F4),
-    brandColor: Color(0xFFD4AF37),
-    accentColor: Color(0xFFE4E4E7),
-  ),
-  ShukPalette(
-    name: 'dracula',
-    label: 'Dracula',
-    seed: Color(0xFFFF79C6),
-    brightness: Brightness.dark,
-    canvasColor: Color(0xFF282A36),
-    surfaceColor: Color(0xFF343746),
-    inkColor: Color(0xFFF8F8F2),
-    brandColor: Color(0xFFFF79C6),
-    accentColor: Color(0xFFBD93F9),
-  ),
-  ShukPalette(
-    name: 'cmyk',
-    label: 'CMYK',
-    seed: Color(0xFF2563EB),
-    brightness: Brightness.light,
-    canvasColor: Color(0xFFF8FAFC),
-    surfaceColor: Colors.white,
-    inkColor: Color(0xFF0F172A),
-    brandColor: Color(0xFF2563EB),
-    accentColor: Color(0xFFE8488A),
-  ),
-  ShukPalette(
-    name: 'autumn',
-    label: 'Autumn',
-    seed: Color(0xFFA16207),
-    brightness: Brightness.light,
-    canvasColor: Color(0xFFFAF5F0),
-    surfaceColor: Colors.white,
-    inkColor: Color(0xFF451A03),
-    brandColor: Color(0xFFA16207),
-    accentColor: Color(0xFFD85251),
-  ),
-  ShukPalette(
-    name: 'business',
-    label: 'Business',
-    seed: Color(0xFF3B82F6),
-    brightness: Brightness.dark,
-    canvasColor: Color(0xFF1E232A),
-    surfaceColor: Color(0xFF2A323D),
-    inkColor: Color(0xFFF8FAFC),
-    brandColor: Color(0xFF3B82F6),
-    accentColor: Color(0xFF64748B),
-  ),
-  ShukPalette(
-    name: 'acid',
-    label: 'Acid',
-    seed: Color(0xFFE100FF),
+    name: 'silk',
+    label: 'Silk',
+    seed: Color(0xFF6366F1),
     brightness: Brightness.light,
     canvasColor: Color(0xFFFAFAFA),
     surfaceColor: Colors.white,
-    inkColor: Color(0xFF18181B),
-    brandColor: Color(0xFFE100FF),
-    accentColor: Color(0xFFFF7598),
-  ),
-  ShukPalette(
-    name: 'lemonade',
-    label: 'Lemonade',
-    seed: Color(0xFF65A30D),
-    brightness: Brightness.light,
-    canvasColor: Color(0xFFF8FAF2),
-    surfaceColor: Colors.white,
-    inkColor: Color(0xFF1A2E05),
-    brandColor: Color(0xFF65A30D),
-    accentColor: Color(0xFFEAB308),
-  ),
-  ShukPalette(
-    name: 'night',
-    label: 'Night',
-    seed: Color(0xFF38BDF8),
-    brightness: Brightness.dark,
-    canvasColor: Color(0xFF0F172A),
-    surfaceColor: Color(0xFF1E293B),
-    inkColor: Color(0xFFF1F5F9),
-    brandColor: Color(0xFF38BDF8),
-    accentColor: Color(0xFF818CF8),
-  ),
-  ShukPalette(
-    name: 'coffee',
-    label: 'Coffee',
-    seed: Color(0xFFDB924B),
-    brightness: Brightness.dark,
-    canvasColor: Color(0xFF20161F),
-    surfaceColor: Color(0xFF2E1F2C),
-    inkColor: Color(0xFFF5EDE0),
-    brandColor: Color(0xFFDB924B),
-    accentColor: Color(0xFFC08552),
+    inkColor: Color(0xFF1E1B4B),
+    brandColor: Color(0xFF6366F1),
+    accentColor: Color(0xFFA855F7),
   ),
   ShukPalette(
     name: 'winter',
@@ -408,15 +140,38 @@ const appPalettes = <ShukPalette>[
     accentColor: Color(0xFF463AA2),
   ),
   ShukPalette(
-    name: 'dim',
-    label: 'Dim',
-    seed: Color(0xFFA3E635),
+    name: 'caramellatte',
+    label: 'Caramel Latte',
+    seed: Color(0xFF9C6B49),
+    brightness: Brightness.light,
+    canvasColor: Color(0xFFF7F3EE),
+    surfaceColor: Colors.white,
+    inkColor: Color(0xFF3C2415),
+    brandColor: Color(0xFF9C6B49),
+    accentColor: Color(0xFFE28D76),
+  ),
+  // 5 Dark Themes
+  ShukPalette(
+    name: 'dark',
+    label: 'Dark',
+    seed: Color(0xFF8B6FA8),
     brightness: Brightness.dark,
-    canvasColor: Color(0xFF22272E),
-    surfaceColor: Color(0xFF2D333B),
-    inkColor: Color(0xFFF0F6FC),
-    brandColor: Color(0xFFA3E635),
-    accentColor: Color(0xFFFF7598),
+    canvasColor: Color(0xFF29272B),
+    surfaceColor: Color(0xFF35333A),
+    inkColor: Colors.white,
+    brandColor: Color(0xFF8B6FA8),
+    accentColor: Color(0xFFB9A7D5),
+  ),
+  ShukPalette(
+    name: 'coffee',
+    label: 'Coffee',
+    seed: Color(0xFFC47D3B),
+    brightness: Brightness.dark,
+    canvasColor: Color(0xFF20161F),
+    surfaceColor: Color(0xFF2E1F2C),
+    inkColor: Color(0xFFF5EDE0),
+    brandColor: Color(0xFFC47D3B),
+    accentColor: Color(0xFFDB924B),
   ),
   ShukPalette(
     name: 'nord',
@@ -426,52 +181,30 @@ const appPalettes = <ShukPalette>[
     canvasColor: Color(0xFF2E3440),
     surfaceColor: Color(0xFF3B4252),
     inkColor: Color(0xFFECEFF4),
-    brandColor: Color(0xFF88C0D0),
-    accentColor: Color(0xFF81A1C1),
+    brandColor: Color(0xFF5E81AC),
+    accentColor: Color(0xFF88C0D0),
   ),
   ShukPalette(
-    name: 'sunset',
-    label: 'Sunset',
-    seed: Color(0xFFFF865B),
+    name: 'forest',
+    label: 'Forest',
+    seed: Color(0xFF16A34A),
     brightness: Brightness.dark,
-    canvasColor: Color(0xFF1A192B),
-    surfaceColor: Color(0xFF26243E),
-    inkColor: Color(0xFFFFEFEB),
-    brandColor: Color(0xFFFF865B),
-    accentColor: Color(0xFFFD6F96),
+    canvasColor: Color(0xFF141916),
+    surfaceColor: Color(0xFF1F2823),
+    inkColor: Color(0xFFE6F4ED),
+    brandColor: Color(0xFF16A34A),
+    accentColor: Color(0xFF34D399),
   ),
   ShukPalette(
-    name: 'caramellatte',
-    label: 'Caramel latte',
-    seed: Color(0xFFAA7B58),
-    brightness: Brightness.light,
-    canvasColor: Color(0xFFF7F3EE),
-    surfaceColor: Colors.white,
-    inkColor: Color(0xFF3C2415),
-    brandColor: Color(0xFFAA7B58),
-    accentColor: Color(0xFFE28D76),
-  ),
-  ShukPalette(
-    name: 'abyss',
-    label: 'Abyss',
-    seed: Color(0xFF4ADE80),
+    name: 'dracula',
+    label: 'Dracula',
+    seed: Color(0xFF9D6FE8),
     brightness: Brightness.dark,
-    canvasColor: Color(0xFF0B132B),
-    surfaceColor: Color(0xFF1C2541),
-    inkColor: Color(0xFFF0FDF4),
-    brandColor: Color(0xFF4ADE80),
-    accentColor: Color(0xFF38BDF8),
-  ),
-  ShukPalette(
-    name: 'silk',
-    label: 'Silk',
-    seed: Color(0xFF6366F1),
-    brightness: Brightness.light,
-    canvasColor: Color(0xFFFAFAFA),
-    surfaceColor: Colors.white,
-    inkColor: Color(0xFF1E1B4B),
-    brandColor: Color(0xFF6366F1),
-    accentColor: Color(0xFFA855F7),
+    canvasColor: Color(0xFF282A36),
+    surfaceColor: Color(0xFF343746),
+    inkColor: Color(0xFFF8F8F2),
+    brandColor: Color(0xFF9D6FE8),
+    accentColor: Color(0xFFFF79C6),
   ),
 ];
 
@@ -512,14 +245,14 @@ abstract final class ShukColors {
   static Color get field => ShukPaletteStore.current.field;
   static Color get fieldDark => const Color(0xFF35333A);
 
-  static const positive = Color(0xFF059669);
-  static const positiveSoft = Color(0xFFEDF7F0);
-  static const warning = Color(0xFFF2B632);
-  static const warningSoft = Color(0xFFFFF8E6);
-  static const negative = Color(0xFFDC2626);
-  static const negativeSoft = Color(0xFFFEF2F2);
-  static const negativeBorder = Color(0xFFFECACA);
-  static const negativeInk = Color(0xFF991B1B);
+  static Color get positive => ShukPaletteStore.current.positive;
+  static Color get positiveSoft => ShukPaletteStore.current.positiveSoft;
+  static Color get warning => ShukPaletteStore.current.warning;
+  static Color get warningSoft => ShukPaletteStore.current.warningSoft;
+  static Color get negative => ShukPaletteStore.current.negative;
+  static Color get negativeSoft => ShukPaletteStore.current.negativeSoft;
+  static Color get negativeBorder => ShukPaletteStore.current.negativeBorder;
+  static Color get negativeInk => ShukPaletteStore.current.negativeInk;
 }
 
 abstract final class ShukRadius {
@@ -542,13 +275,14 @@ class ShukPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Container(
       margin: margin,
       padding: padding,
       decoration: BoxDecoration(
-        color: ShukColors.surface,
+        color: scheme.surface,
         borderRadius: ShukRadius.card,
-        border: Border.all(color: ShukColors.line),
+        border: Border.all(color: scheme.outlineVariant),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.03),
@@ -790,12 +524,15 @@ ThemeData buildTheme([ShukPalette? palette]) {
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: ShukColors.brandDark,
-      contentTextStyle: TextStyle(
+      backgroundColor: active.isDark
+          ? Color.lerp(active.surface, active.primary, 0.22)!
+          : ShukColors.dark,
+      contentTextStyle: const TextStyle(
         fontFamily: 'Space Grotesk',
-        color: active.onPrimary,
+        color: Colors.white,
         fontSize: 14.5,
       ),
+      actionTextColor: active.accentColor ?? active.primary,
       shape: const RoundedRectangleBorder(borderRadius: ShukRadius.field),
     ),
     chipTheme: ChipThemeData(

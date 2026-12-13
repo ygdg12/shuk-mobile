@@ -569,7 +569,7 @@ class _SignupFlowScreenState extends ConsumerState<SignupFlowScreen> {
   }
 
   Widget _buildLogoEmblem() {
-    return const Center(child: ShukLogo(size: 38, dark: true, useAsset: true));
+    return const Center(child: ShukLogo(size: 38, dark: false, useAsset: true));
   }
 
   Widget _buildNeumorphicField({

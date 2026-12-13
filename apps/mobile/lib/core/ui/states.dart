@@ -19,6 +19,7 @@ class EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 48),
@@ -29,11 +30,11 @@ class EmptyState extends StatelessWidget {
               width: 68,
               height: 68,
               alignment: Alignment.center,
-              decoration:       BoxDecoration(
-                color: ShukColors.brandSoft,
+              decoration: BoxDecoration(
+                color: scheme.primary.withValues(alpha: 0.14),
                 shape: BoxShape.circle,
               ),
-              child: Icon(icon, size: 30, color: ShukColors.brand),
+              child: Icon(icon, size: 30, color: scheme.primary),
             ),
             const SizedBox(height: 20),
             Text(
@@ -66,6 +67,7 @@ class ErrorView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 48),
@@ -76,11 +78,11 @@ class ErrorView extends StatelessWidget {
               width: 68,
               height: 68,
               alignment: Alignment.center,
-              decoration: const BoxDecoration(
-                color: Color(0xFFFEF2F2),
+              decoration: BoxDecoration(
+                color: ShukColors.negativeSoft,
                 shape: BoxShape.circle,
               ),
-              child:       Icon(
+              child: Icon(
                 Icons.cloud_off_rounded,
                 size: 30,
                 color: ShukColors.negative,
@@ -124,18 +126,19 @@ class FormErrorBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: const Color(0xFFFEF2F2),
+        color: ShukColors.negativeSoft,
         borderRadius: ShukRadius.field,
-        border: Border.all(color: const Color(0xFFFECACA)),
+        border: Border.all(color: ShukColors.negativeBorder),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-                Icon(
+          Icon(
             Icons.error_outline_rounded,
             size: 19,
             color: ShukColors.negative,
@@ -144,8 +147,8 @@ class FormErrorBanner extends StatelessWidget {
           Expanded(
             child: Text(
               message,
-              style: const TextStyle(
-                color: Color(0xFF991B1B),
+              style: TextStyle(
+                color: ShukColors.negativeInk,
                 fontSize: 13.5,
                 height: 1.4,
               ),

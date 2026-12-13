@@ -110,8 +110,8 @@ void main() {
     expect(users.meCalls, greaterThan(0));
     expect(find.text('u/tiger'), findsOneWidget);
     expect(find.text('Keeps the feed honest.'), findsOneWidget);
-    expect(find.text('1.2k'), findsOneWidget);
-    expect(find.text('karma points'), findsOneWidget);
+    expect(find.text('karma points'), findsNothing);
+    expect(find.text('karma point'), findsNothing);
 
     // Every panel, including the translated stack that rides over the header,
     // has to lay out inside the viewport. A negative inset here is what used
