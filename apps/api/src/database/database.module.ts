@@ -3,6 +3,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ALL_ENTITIES } from '@shuk/shared';
 import { LogLevel } from 'typeorm';
+import { MIGRATIONS } from './migrations';
 
 function resolveSsl(
   sslValue: string | undefined,
@@ -33,18 +34,19 @@ function resolveSsl(
           config.get<string>('NODE_ENV'),
         );
 
-        // In production, always run migrations on boot so a deploy can never
-        // come up against an empty schema (every table query would 500). The
-        // flag still opts in when running outside production.
+        // Run migrations on boot by default (idempotent) so a deploy can never
+        // come up against an empty schema — every table query would 500. It
+        // must not depend on NODE_ENV, because a service can be deployed
+        // without NODE_ENV=production. Explicitly set the flag to false only
+        // when migrations are applied some other way.
         const migrationFlag = config
           .get<string>('RUN_MIGRATIONS_ON_START')
           ?.trim()
           .toLowerCase();
         const migrationsRun =
-          config.get<string>('NODE_ENV') === 'production' ||
-          migrationFlag === 'true' ||
-          migrationFlag === '1' ||
-          migrationFlag === 'on';
+          migrationFlag !== 'false' &&
+          migrationFlag !== '0' &&
+          migrationFlag !== 'off';
 
         // Always surface migration execution so a deploy is verifiable from the
         // logs; the full query log stays opt-in via TYPEORM_LOGGING.
@@ -72,7 +74,7 @@ function resolveSsl(
               }),
           ssl,
           entities: ALL_ENTITIES,
-          migrations: [__dirname + '/migrations/*.{js,ts}'],
+          migrations: MIGRATIONS,
           migrationsRun,
           synchronize: config.get<string>('TYPEORM_SYNC') === 'true',
           logging,

@@ -2,6 +2,7 @@ import { config } from 'dotenv';
 import { resolve } from 'path';
 import { DataSource } from 'typeorm';
 import { ALL_ENTITIES } from '@shuk/shared';
+import { MIGRATIONS } from './migrations';
 
 config({ path: resolve(__dirname, '../../../../.env') });
 
@@ -30,5 +31,5 @@ export default new DataSource({
       }),
   ssl,
   entities: ALL_ENTITIES,
-  migrations: [__dirname + '/migrations/*.{ts,js}'],
+  migrations: MIGRATIONS,
 });

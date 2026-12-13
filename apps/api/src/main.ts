@@ -3,12 +3,24 @@ import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
+import { DataSource } from 'typeorm';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, { bufferLogs: true });
   app.enableShutdownHooks();
-  app.useLogger(app.get(Logger));
+  const logger = app.get(Logger);
+  app.useLogger(logger);
+  // Surface migration state so a deploy can be verified from the logs alone.
+  try {
+    const dataSource = app.get(DataSource);
+    const pending = await dataSource.showMigrations();
+    logger.log(
+      `Migrations: ${dataSource.migrations.length} registered, pending=${pending}`,
+    );
+  } catch (err) {
+    logger.error(`Could not inspect migrations: ${err}`);
+  }
   app.use(helmet());
   // Render (and other PaaS providers) terminate TLS at a single proxy hop.
   // Trusting it makes client IPs and rate limiting behave correctly.
