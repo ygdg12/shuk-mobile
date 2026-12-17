@@ -1,4 +1,7 @@
-import { ConflictException } from '@nestjs/common';
+import {
+  ConflictException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { UserStatus } from '@shuk/shared';
 import type { Repository } from 'typeorm';
 import { AuthService } from './auth.service';
@@ -25,7 +28,11 @@ function fakeRepo<T extends object>() {
 function setup(existing: Record<string, unknown> | null) {
   const users = fakeRepo<any>();
   const verifications = fakeRepo<any>();
-  const mail = { sendVerificationOtp: jest.fn().mockResolvedValue(undefined) };
+  const passwordResets = fakeRepo<any>();
+  const mail = {
+    sendVerificationOtp: jest.fn().mockResolvedValue(undefined),
+    sendPasswordReset: jest.fn().mockResolvedValue(undefined),
+  };
   users.findOne.mockResolvedValue(existing);
 
   const service = new AuthService(
@@ -33,12 +40,12 @@ function setup(existing: Record<string, unknown> | null) {
     fakeRepo<any>() as unknown as Repository<any>,
     fakeRepo<any>() as unknown as Repository<any>,
     verifications as unknown as Repository<any>,
-    fakeRepo<any>() as unknown as Repository<any>,
+    passwordResets as unknown as Repository<any>,
     fakeRepo<any>() as unknown as Repository<any>,
     { sign: jest.fn() } as never,
     mail as unknown as MailService,
   );
-  return { service, users, verifications, mail };
+  return { service, users, verifications, passwordResets, mail };
 }
 
 describe('AuthService.signup', () => {
@@ -98,5 +105,71 @@ describe('AuthService.signup', () => {
 
     expect(users.remove).not.toHaveBeenCalled();
     expect(verifications.delete).toHaveBeenCalled();
+  });
+});
+
+describe('AuthService mail failure handling', () => {
+  const prevDebugErrors = process.env.DEBUG_ERRORS;
+
+  afterEach(() => {
+    if (prevDebugErrors === undefined) delete process.env.DEBUG_ERRORS;
+    else process.env.DEBUG_ERRORS = prevDebugErrors;
+  });
+
+  it('deletes the pending verification row when resendVerification fails to send mail', async () => {
+    const { service, verifications, mail } = setup({
+      id: 'user-1',
+      email: 'member@example.com',
+      status: UserStatus.PENDING_VERIFICATION,
+    });
+    mail.sendVerificationOtp.mockRejectedValue(new Error('ETIMEDOUT'));
+
+    await expect(
+      service.resendVerification({ email: 'member@example.com' }),
+    ).rejects.toBeInstanceOf(ServiceUnavailableException);
+
+    expect(verifications.delete).toHaveBeenCalledWith('user-1');
+  });
+
+  it('exposes sanitized mail cause in 503 when DEBUG_ERRORS is true without leaking secrets', async () => {
+    process.env.DEBUG_ERRORS = 'true';
+    const { service, mail } = setup({
+      id: 'user-1',
+      email: 'member@example.com',
+      status: UserStatus.PENDING_VERIFICATION,
+    });
+    mail.sendVerificationOtp.mockRejectedValue(
+      new Error('Brevo API 401 with key xkeysib-supersecret123'),
+    );
+
+    let caught: unknown;
+    try {
+      await service.resendVerification({ email: 'member@example.com' });
+    } catch (err) {
+      caught = err;
+    }
+
+    expect(caught).toBeInstanceOf(ServiceUnavailableException);
+    const msg = (caught as ServiceUnavailableException).message;
+    expect(msg).toContain('Brevo API 401');
+    expect(msg).toContain('[redacted-key]');
+    expect(msg).not.toContain('xkeysib-supersecret123');
+  });
+
+  it('cleans up the reset row and throws 503 when forgotPassword mail fails', async () => {
+    const { service, passwordResets, mail } = setup({
+      id: 'user-1',
+      email: 'member@example.com',
+      status: UserStatus.ACTIVE,
+    });
+    mail.sendPasswordReset.mockRejectedValue(
+      new Error('Invalid login: 525 5.7.1 Unauthorized IP address'),
+    );
+
+    await expect(
+      service.forgotPassword({ email: 'member@example.com' }),
+    ).rejects.toBeInstanceOf(ServiceUnavailableException);
+
+    expect(passwordResets.delete).toHaveBeenCalledWith('user-1');
   });
 });

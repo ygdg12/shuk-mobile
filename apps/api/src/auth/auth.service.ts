@@ -210,36 +210,64 @@ export class AuthService {
       .execute();
 
     const otp = generateOtp();
-    await this.emailVerifications.save(
+    const verification = await this.emailVerifications.save(
       this.emailVerifications.create({
         userId: user.id,
         otpHash: sha256(otp),
         expiresAt: new Date(Date.now() + OTP_TTL_MS),
       }),
     );
-    await this.deliverVerificationOtp(user.email, otp);
+    try {
+      await this.deliverVerificationOtp(user.email, otp);
+    } catch (err) {
+      await this.emailVerifications.delete(verification.id);
+      throw err;
+    }
     return { message };
   }
 
   /**
    * Mail delivery is part of registration, not a best-effort side effect.
    * Failures reach the client as a 503 with an actionable message while the
-   * provider error stays in the server log.
+   * provider error stays in the server log (and in DEBUG_ERRORS mode).
    */
-  private async deliverVerificationOtp(
+  private deliverVerificationOtp(
     email: string,
     otp: string,
   ): Promise<void> {
+    return this.deliverMail(
+      () => this.mail.sendVerificationOtp(email, otp),
+      email,
+      'Verification',
+      'We could not send your verification email. Check your email settings and try again.',
+    );
+  }
+
+  private async deliverMail(
+    send: () => Promise<void>,
+    email: string,
+    kind: string,
+    publicMessage: string,
+  ): Promise<void> {
     try {
-      await this.mail.sendVerificationOtp(email, otp);
+      await send();
     } catch (err) {
-      this.logger.error(
-        `Verification email to ${email} failed: ${err instanceof Error ? err.message : String(err)}`,
-      );
-      throw new ServiceUnavailableException(
-        'We could not send your verification email. Check your email settings and try again.',
-      );
+      const raw = err instanceof Error ? err.message : String(err);
+      const safeDetail = this.sanitizeMailError(raw);
+      this.logger.error(`${kind} email to ${email} failed: ${safeDetail}`);
+      const clientMessage =
+        process.env.DEBUG_ERRORS === 'true'
+          ? `${publicMessage} (${safeDetail})`
+          : publicMessage;
+      throw new ServiceUnavailableException(clientMessage);
     }
+  }
+
+  private sanitizeMailError(detail: string): string {
+    return detail
+      .replace(/x(?:key|smtp)sib-[A-Za-z0-9._-]+/g, '[redacted-key]')
+      .replace(/(Bearer\s+)[A-Za-z0-9._-]+/gi, '$1[redacted]')
+      .slice(0, 240);
   }
 
   async setUsername(userId: string, dto: SetUsernameDto): Promise<TokenPair> {
@@ -389,14 +417,24 @@ export class AuthService {
       return { message: 'If the email exists, a reset link was sent' };
     }
     const token = randomToken();
-    await this.passwordResets.save(
+    const reset = await this.passwordResets.save(
       this.passwordResets.create({
         userId: user.id,
         tokenHash: sha256(token),
         expiresAt: new Date(Date.now() + 60 * 60 * 1000),
       }),
     );
-    await this.mail.sendPasswordReset(user.email, token);
+    try {
+      await this.deliverMail(
+        () => this.mail.sendPasswordReset(user.email, token),
+        user.email,
+        'Password reset',
+        'We could not send your password reset email. Check your email settings and try again.',
+      );
+    } catch (err) {
+      await this.passwordResets.delete(reset.id);
+      throw err;
+    }
     return { message: 'If the email exists, a reset link was sent' };
   }
 

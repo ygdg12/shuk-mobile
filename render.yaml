@@ -59,6 +59,10 @@ services:
         value: "otp"
       # Set these in the Render dashboard. Without a key/sender, signup returns
       # 503 instead of silently creating an account nobody can verify.
+      # Use a Brevo v3 REST API key (xkeysib-...) — not an SMTP key (xsmtpsib-...) —
+      # because Render free tier blocks outbound SMTP ports 25, 465, and 587
+      # (Brevo SMTP port 2525 is auto-selected on Render as a fallback), and allow
+      # Render egress IPs (or disable Authorized IPs) in Brevo Security settings.
       - key: BREVO_API_KEY
         sync: false
       - key: BREVO_SENDER_EMAIL

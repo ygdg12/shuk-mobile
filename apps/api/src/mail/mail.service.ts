@@ -1,12 +1,37 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import * as nodemailer from 'nodemailer';
 import type Transporter from 'nodemailer/lib/mailer';
 
 type Recipient = { to: string; subject: string; text: string };
 type Sender = { name: string; email: string };
+type SmtpEndpoint = { host: string; port: number; secure: boolean };
 
 /** A hung provider must not hang a signup request forever. */
 const MAIL_TIMEOUT_MS = 10_000;
+const FALLBACK_PRIMARY_TIMEOUT_MS = 5_000;
+const BREVO_SMTP_ALT_PORT = 2525;
+const RENDER_BLOCKED_SMTP_PORTS = new Set([25, 465, 587]);
+const SMTP_CONNECTION_ERROR_CODES = new Set([
+  'ETIMEDOUT',
+  'ECONNREFUSED',
+  'ECONNRESET',
+  'ESOCKET',
+  'ENETUNREACH',
+  'EHOSTUNREACH',
+  'EAI_AGAIN',
+]);
+
+function cleanEnv(value: string | undefined): string {
+  let current = (value ?? '').trim();
+  while (
+    current.length >= 2 &&
+    ((current.startsWith('"') && current.endsWith('"')) ||
+      (current.startsWith("'") && current.endsWith("'")))
+  ) {
+    current = current.slice(1, -1).trim();
+  }
+  return current;
+}
 
 /**
  * Sends the account emails (OTP, password reset).
@@ -21,33 +46,143 @@ const MAIL_TIMEOUT_MS = 10_000;
  * silently swallowing it leaves a pending account nobody can verify.
  */
 @Injectable()
-export class MailService {
+export class MailService implements OnModuleInit {
   private readonly logger = new Logger(MailService.name);
-  private readonly brevoKey = process.env.BREVO_API_KEY?.trim();
+  private readonly rawBrevoKey = cleanEnv(process.env.BREVO_API_KEY);
+  private readonly hasSmtpKeyInBrevoVar =
+    this.rawBrevoKey.startsWith('xsmtpsib-');
+  private readonly brevoKey = this.hasSmtpKeyInBrevoVar ? '' : this.rawBrevoKey;
   private readonly brevoEndpoint =
-    process.env.BREVO_API_URL?.trim() ||
+    cleanEnv(process.env.BREVO_API_URL) ||
     'https://api.brevo.com/v3/smtp/email';
   private readonly sender = this.resolveSender();
+  private readonly isRender =
+    cleanEnv(process.env.RENDER).toLowerCase() === 'true' ||
+    Boolean(cleanEnv(process.env.RENDER_SERVICE_ID));
   private transporter: Transporter | null = null;
+  private fallbackTransporter: Transporter | null = null;
+  private primaryEndpoint: SmtpEndpoint | null = null;
+  private fallbackEndpoint: SmtpEndpoint | null = null;
 
   constructor() {
-    if (!this.brevoKey && (process.env.SMTP_HOST ?? '').trim()) {
-      this.transporter = nodemailer.createTransport({
-        host: process.env.SMTP_HOST!.trim(),
-        port: Number(process.env.SMTP_PORT ?? 1025),
-        secure: process.env.SMTP_SECURE === 'true',
-        connectionTimeout: MAIL_TIMEOUT_MS,
-        greetingTimeout: MAIL_TIMEOUT_MS,
-        socketTimeout: MAIL_TIMEOUT_MS,
-        auth:
-          process.env.SMTP_USER && process.env.SMTP_PASS
-            ? {
-                user: process.env.SMTP_USER.trim(),
-                pass: process.env.SMTP_PASS.trim(),
-              }
-            : undefined,
-      });
+    const smtpHost = cleanEnv(process.env.SMTP_HOST);
+    if (!this.brevoKey && smtpHost) {
+      const configuredPortRaw = Number(cleanEnv(process.env.SMTP_PORT) || 1025);
+      const configuredPort =
+        Number.isFinite(configuredPortRaw) && configuredPortRaw > 0
+          ? configuredPortRaw
+          : 1025;
+      const configuredSecure = cleanEnv(process.env.SMTP_SECURE) === 'true';
+      const smtpUser = cleanEnv(process.env.SMTP_USER);
+      const smtpPass =
+        cleanEnv(process.env.SMTP_PASS) ||
+        (this.hasSmtpKeyInBrevoVar ? this.rawBrevoKey : '');
+      const isBrevoSmtp = /(?:^|\.)(?:brevo|sendinblue)\.com$/i.test(
+        smtpHost,
+      );
+
+      // Render free tier blocks outbound TCP ports 25, 465, and 587; Brevo accepts STARTTLS on 2525.
+      if (isBrevoSmtp && RENDER_BLOCKED_SMTP_PORTS.has(configuredPort)) {
+        if (this.isRender) {
+          this.primaryEndpoint = {
+            host: smtpHost,
+            port: BREVO_SMTP_ALT_PORT,
+            secure: false,
+          };
+          this.transporter = this.buildTransporter(
+            this.primaryEndpoint,
+            smtpUser,
+            smtpPass,
+            MAIL_TIMEOUT_MS,
+          );
+        } else {
+          this.primaryEndpoint = {
+            host: smtpHost,
+            port: configuredPort,
+            secure: configuredSecure,
+          };
+          this.fallbackEndpoint = {
+            host: smtpHost,
+            port: BREVO_SMTP_ALT_PORT,
+            secure: false,
+          };
+          this.transporter = this.buildTransporter(
+            this.primaryEndpoint,
+            smtpUser,
+            smtpPass,
+            FALLBACK_PRIMARY_TIMEOUT_MS,
+          );
+          this.fallbackTransporter = this.buildTransporter(
+            this.fallbackEndpoint,
+            smtpUser,
+            smtpPass,
+            MAIL_TIMEOUT_MS,
+          );
+        }
+      } else {
+        this.primaryEndpoint = {
+          host: smtpHost,
+          port: configuredPort,
+          secure: configuredSecure,
+        };
+        this.transporter = this.buildTransporter(
+          this.primaryEndpoint,
+          smtpUser,
+          smtpPass,
+          MAIL_TIMEOUT_MS,
+        );
+      }
     }
+  }
+
+  onModuleInit(): void {
+    const senderLabel = this.sender.email || '<unset>';
+    if (this.brevoKey) {
+      this.logger.log(
+        `Mail transport: Brevo HTTP API (${this.brevoEndpoint}), sender=${senderLabel}`,
+      );
+      if (this.sender.email.toLowerCase().endsWith('.local')) {
+        this.logger.warn(
+          'Mail sender ends with .local; Brevo requires a verified sender address.',
+        );
+      }
+      return;
+    }
+
+    if (this.transporter && this.primaryEndpoint) {
+      this.logger.log(
+        `Mail transport: SMTP (${this.primaryEndpoint.host}:${this.primaryEndpoint.port}, secure=${this.primaryEndpoint.secure}), sender=${senderLabel}`,
+      );
+      if (this.hasSmtpKeyInBrevoVar) {
+        this.logger.warn(
+          'BREVO_API_KEY holds an SMTP key (xsmtpsib-...); using SMTP transport instead of Brevo HTTP API.',
+        );
+      }
+      return;
+    }
+
+    this.logger.warn(
+      this.hasSmtpKeyInBrevoVar
+        ? 'Mail transport unavailable: BREVO_API_KEY holds an SMTP key (xsmtpsib-...) without SMTP_HOST/SMTP_USER.'
+        : 'Mail transport unavailable: set BREVO_API_KEY (xkeysib-...) or SMTP_HOST.',
+    );
+  }
+
+  private buildTransporter(
+    endpoint: SmtpEndpoint,
+    user: string,
+    pass: string,
+    timeoutMs: number,
+  ): Transporter {
+    return nodemailer.createTransport({
+      host: endpoint.host,
+      port: endpoint.port,
+      secure: endpoint.secure,
+      connectionTimeout: timeoutMs,
+      greetingTimeout: timeoutMs,
+      socketTimeout: timeoutMs,
+      auth: user && pass ? { user, pass } : undefined,
+    });
   }
 
   async sendVerificationOtp(email: string, otp: string): Promise<void> {
@@ -76,17 +211,53 @@ export class MailService {
       return;
     }
     if (!this.transporter) {
+      if (this.hasSmtpKeyInBrevoVar) {
+        throw new Error(
+          'BREVO_API_KEY holds an SMTP key (xsmtpsib-...); set a Brevo v3 REST API key (xkeysib-...) or configure SMTP_HOST and SMTP_USER.',
+        );
+      }
       throw new Error(
         'No mail transport configured. Set BREVO_API_KEY or SMTP_HOST.',
       );
     }
-    await this.transporter.sendMail({
+    await this.sendViaSmtp(msg);
+  }
+
+  private async sendViaSmtp(msg: Recipient): Promise<void> {
+    if (!this.transporter) {
+      throw new Error('No SMTP transport configured.');
+    }
+    const payload = {
       from: { name: this.sender.name, address: this.sender.email },
       to: msg.to,
       subject: msg.subject,
       text: msg.text,
       html: this.asHtml(msg.text),
-    });
+    };
+    try {
+      await this.transporter.sendMail(payload);
+    } catch (err) {
+      if (this.fallbackTransporter && this.isSmtpConnectionError(err)) {
+        this.logger.warn(
+          `Primary SMTP (${this.primaryEndpoint?.host}:${this.primaryEndpoint?.port}) failed (${err instanceof Error ? err.message : String(err)}); retrying on port ${this.fallbackEndpoint?.port}.`,
+        );
+        await this.fallbackTransporter.sendMail(payload);
+        return;
+      }
+      throw err;
+    }
+  }
+
+  private isSmtpConnectionError(err: unknown): boolean {
+    if (!err || typeof err !== 'object') return false;
+    const code = (err as { code?: unknown }).code;
+    if (typeof code === 'string' && SMTP_CONNECTION_ERROR_CODES.has(code)) {
+      return true;
+    }
+    const msg = err instanceof Error ? err.message : '';
+    return /\b(ETIMEDOUT|ECONNREFUSED|ECONNRESET|ESOCKET|ENETUNREACH|EHOSTUNREACH|timeout)\b/i.test(
+      msg,
+    );
   }
 
   /** Brevo v3 transactional email endpoint (works on port 443). */
@@ -126,21 +297,21 @@ export class MailService {
 
   private resolveSender(): Sender {
     const raw =
-      process.env.BREVO_SENDER_EMAIL?.trim() ||
-      process.env.MAIL_FROM?.trim() ||
-      '';
-    if (!raw) return { name: 'Shuk', email: '' };
+      cleanEnv(process.env.BREVO_SENDER_EMAIL) ||
+      cleanEnv(process.env.MAIL_FROM);
+    const defaultName = cleanEnv(process.env.BREVO_SENDER_NAME) || 'Shuk';
+    if (!raw) return { name: defaultName, email: '' };
 
     const match = /^\s*(?:"([^"]*)"|(.*?))\s*<([^>]+)>\s*$/.exec(raw);
     if (match) {
       return {
-        name: (match[1] ?? match[2] ?? '').trim() || 'Shuk',
-        email: match[3]!.trim(),
+        name: (match[1] ?? match[2] ?? '').trim() || defaultName,
+        email: cleanEnv(match[3]),
       };
     }
     return {
-      name: process.env.BREVO_SENDER_NAME?.trim() || 'Shuk',
-      email: raw.replace(/^["']|["']$/g, '').trim(),
+      name: defaultName,
+      email: cleanEnv(raw),
     };
   }
 
@@ -150,7 +321,13 @@ export class MailService {
         'MAIL_FROM (or BREVO_SENDER_EMAIL) must be a valid email address',
       );
     }
-    if (this.brevoKey && this.sender.email.toLowerCase().endsWith('.local')) {
+    if (
+      (this.brevoKey ||
+        /(?:^|\.)(?:brevo|sendinblue)\.com$/i.test(
+          this.primaryEndpoint?.host ?? '',
+        )) &&
+      this.sender.email.toLowerCase().endsWith('.local')
+    ) {
       throw new Error(
         'Brevo requires a verified sender address; set BREVO_SENDER_EMAIL to one verified in your Brevo account',
       );
