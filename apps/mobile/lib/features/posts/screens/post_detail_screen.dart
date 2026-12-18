@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -12,6 +14,7 @@ import '../../../core/ui/user_avatar.dart';
 import '../../auth/session.dart';
 import '../../auth/widgets/sign_in_sheet.dart';
 import '../../comments/comments_repository.dart';
+import '../../notifications/notifications_controller.dart';
 import '../posts_repository.dart';
 
 class PostDetailScreen extends ConsumerStatefulWidget {
@@ -55,6 +58,13 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
         _comments = _buildCommentTree(asMapList(results[1]['data']));
         _error = null;
       });
+      if (ref.read(sessionProvider).isRegistered) {
+        unawaited(
+          ref
+              .read(notificationsProvider.notifier)
+              .markContextRead(postId: widget.postId),
+        );
+      }
     } catch (e) {
       if (!mounted) return;
       setState(

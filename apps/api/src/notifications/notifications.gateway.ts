@@ -56,6 +56,14 @@ export class NotificationsGateway implements OnGatewayConnection, OnGatewayDisco
     }
   }
 
+  emitUnreadCount(userId: string, count: number) {
+    const sockets = this.userSockets.get(userId);
+    if (!sockets) return;
+    for (const id of sockets) {
+      this.server.to(id).emit('unread_count', { count });
+    }
+  }
+
   @SubscribeMessage('ping')
   ping(@ConnectedSocket() client: Socket, @MessageBody() _data: unknown) {
     client.emit('pong', { ok: true });

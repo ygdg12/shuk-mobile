@@ -8,6 +8,7 @@ import '../../../core/ui/shuk_back_button.dart';
 import '../../../core/ui/shuk_hero_panel.dart';
 import '../../../core/ui/shuk_skeleton.dart';
 import '../../../core/ui/states.dart';
+import '../../auth/session.dart';
 import '../notification_routes.dart';
 import '../notifications_controller.dart';
 
@@ -39,11 +40,92 @@ class NotificationsScreen extends ConsumerWidget {
 
 /// The notification list without a page shell, so the inbox can host it as a
 /// tab and the standalone screen can keep its own back button.
-class NotificationsView extends ConsumerWidget {
+class NotificationsView extends ConsumerStatefulWidget {
   const NotificationsView({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<NotificationsView> createState() => _NotificationsViewState();
+}
+
+class _NotificationsViewState extends ConsumerState<NotificationsView> {
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(() {
+      if (!mounted) return;
+      if (ref.read(sessionProvider).isRegistered) {
+        ref.read(notificationsProvider.notifier).refresh();
+      }
+    });
+  }
+
+  Future<void> _showDetailsSheet(
+    BuildContext context,
+    _NotificationView view,
+    String createdAt,
+  ) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: view.background,
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: Icon(view.icon, size: 20, color: view.foreground),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        view.actor != null ? 'u/${view.actor} ${view.title}' : view.title,
+                        style: Theme.of(ctx).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        createdAt.isEmpty ? 'Just now' : '$createdAt ago',
+                        style: Theme.of(ctx).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            if (view.body != null && view.body!.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              Text(
+                view.body!,
+                style: Theme.of(ctx).textTheme.bodyMedium,
+              ),
+            ],
+            const SizedBox(height: 20),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('Got it'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final state = ref.watch(notificationsProvider);
     final controller = ref.read(notificationsProvider.notifier);
 
@@ -67,16 +149,25 @@ class NotificationsView extends ConsumerWidget {
 
     final unread = state.items.where((n) => n['readAt'] == null).toList();
     final earlier = state.items.where((n) => n['readAt'] != null).toList();
-    final allRead = unread.isEmpty && state.items.isNotEmpty;
+    final allRead =
+        state.unreadCount == 0 && unread.isEmpty && state.items.isNotEmpty;
 
     Future<void> open(Map<String, dynamic> notification) async {
       final id = notification['id'] as String?;
-      final route = routeForNotification(
-        notification['type'] as String? ?? '',
-        asMap(notification['payload']) ?? const {},
-      );
+      final type = notification['type'] as String? ?? '';
+      final payload = asMap(notification['payload']) ?? const {};
+      final route = routeForNotification(type, payload);
       if (id != null) await controller.markRead(id);
-      if (!context.mounted || route == null) return;
+      if (!context.mounted) return;
+      if (route == null) {
+        final view = _NotificationTile._describe(type, payload);
+        await _showDetailsSheet(
+          context,
+          view,
+          relativeTime(notification['createdAt'] as String?),
+        );
+        return;
+      }
       if (route.startsWith('/inbox')) {
         context.go(route);
       } else {
@@ -96,7 +187,7 @@ class NotificationsView extends ConsumerWidget {
           ShukHeroPanel(
             eyebrow: 'Activity',
             title: 'Stay in the loop',
-            subtitle: state.items.isEmpty
+            subtitle: state.items.isEmpty && state.unreadCount == 0
                 ? 'Replies, mentions and invites will collect here.'
                 : allRead
                 ? 'You are all caught up. Nothing needs your attention.'
@@ -120,7 +211,7 @@ class NotificationsView extends ConsumerWidget {
                 ),
               ),
             ),
-          if (state.items.isEmpty)
+          if (state.items.isEmpty && state.unreadCount == 0)
             const Padding(
               padding: EdgeInsets.only(top: 34),
               child: EmptyState(
@@ -140,6 +231,10 @@ class NotificationsView extends ConsumerWidget {
                     notification: notification,
                     unread: true,
                     onOpen: () => open(notification),
+                    onMarkRead: () {
+                      final id = notification['id'] as String?;
+                      if (id != null) controller.markRead(id);
+                    },
                     onActorTap: (actor) {
                       final id = notification['id'] as String?;
                       if (id != null) controller.markRead(id);
@@ -288,12 +383,14 @@ class _NotificationTile extends StatelessWidget {
     required this.unread,
     required this.onOpen,
     required this.onActorTap,
+    this.onMarkRead,
   });
 
   final Map<String, dynamic> notification;
   final bool unread;
   final VoidCallback onOpen;
   final ValueChanged<String> onActorTap;
+  final VoidCallback? onMarkRead;
 
   @override
   Widget build(BuildContext context) {
@@ -321,7 +418,7 @@ class _NotificationTile extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: hasRoute ? onOpen : null,
+        onTap: (hasRoute || unread) ? onOpen : null,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(13, 13, 14, 13),
           child: Row(
@@ -382,15 +479,29 @@ class _NotificationTile extends StatelessWidget {
                         ),
                         if (unread) ...[
                           const SizedBox(width: 8),
-                          Container(
-                            width: 8,
-                            height: 8,
-                            margin: const EdgeInsets.only(top: 4),
-                            decoration: BoxDecoration(
-                              color: ShukColors.brand,
-                              shape: BoxShape.circle,
+                          if (onMarkRead != null)
+                            InkWell(
+                              borderRadius: ShukRadius.pill,
+                              onTap: onMarkRead,
+                              child: Padding(
+                                padding: const EdgeInsets.all(2),
+                                child: Icon(
+                                  Icons.check_circle_outline_rounded,
+                                  size: 16,
+                                  color: scheme.primary,
+                                ),
+                              ),
+                            )
+                          else
+                            Container(
+                              width: 8,
+                              height: 8,
+                              margin: const EdgeInsets.only(top: 4),
+                              decoration: BoxDecoration(
+                                color: scheme.primary,
+                                shape: BoxShape.circle,
+                              ),
                             ),
-                          ),
                         ],
                       ],
                     ),
@@ -487,6 +598,24 @@ class _NotificationTile extends StatelessWidget {
           body: p['reason'] as String?,
         );
       case 'room_invite':
+        final roomRequestAccepted =
+            p['roomRequestAccepted'] == true ||
+            p['roomRequestAccepted'] == 'true';
+        if (roomRequestAccepted) {
+          final roomName = p['roomName'] as String?;
+          return _NotificationView(
+            icon: Icons.meeting_room_rounded,
+            background: ShukColors.positiveSoft,
+            foreground: ShukColors.positive,
+            title: actor == null
+                ? 'Your room request was accepted'
+                : 'accepted your room request',
+            body: roomName != null && roomName.isNotEmpty
+                ? 'Room “$roomName” is ready — Tap to open'
+                : 'Tap to open the room',
+            actor: actor,
+          );
+        }
         final isRoomRequest =
             p['isRoomRequest'] == true ||
             p['isRoomRequest'] == 'true' ||
@@ -518,7 +647,11 @@ class _NotificationTile extends StatelessWidget {
           icon: Icons.mail_outline_rounded,
           background: ShukColors.brandSoft,
           foreground: ShukColors.brand,
-          title: 'New direct message',
+          title: actor == null
+              ? 'New direct message'
+              : 'sent you a direct message',
+          body: p['snippet'] as String?,
+          actor: actor,
         );
       case 'report_outcome':
         return _NotificationView(
@@ -526,6 +659,7 @@ class _NotificationTile extends StatelessWidget {
           background: ShukColors.positiveSoft,
           foreground: ShukColors.positive,
           title: 'A report was resolved',
+          body: p['reason'] as String?,
         );
       default:
         return _NotificationView(

@@ -164,6 +164,27 @@ export class RoomRequestsService {
     request.resolvedAt = new Date();
     await this.requests.save(request);
 
+    if (this.notifications) {
+      await this.notifications.markReadByPayload?.(
+        userId,
+        NotificationType.ROOM_INVITE,
+        'requestId',
+        requestId,
+      );
+      const invitee = await this.users.findOne({ where: { id: userId } });
+      await this.notifications.create(
+        request.requesterId,
+        NotificationType.ROOM_INVITE,
+        {
+          requestId: request.id,
+          roomId: room.roomId,
+          roomName: room.name,
+          actorUsername: invitee?.username ?? null,
+          roomRequestAccepted: true,
+        },
+      );
+    }
+
     this.gateway.emitToUser(request.requesterId, 'room_request', {
       event: 'accepted',
       requestId: request.id,
@@ -184,6 +205,15 @@ export class RoomRequestsService {
     request.status = RoomRequestStatus.DECLINED;
     request.resolvedAt = new Date();
     await this.requests.save(request);
+
+    if (this.notifications) {
+      await this.notifications.markReadByPayload?.(
+        userId,
+        NotificationType.ROOM_INVITE,
+        'requestId',
+        requestId,
+      );
+    }
 
     // The requester may be anywhere; tell them the wait is over so the row
     // disappearing from their list is explained rather than mysterious.

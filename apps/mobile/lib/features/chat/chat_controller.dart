@@ -36,6 +36,7 @@ class ChatMessage {
     required this.senderId,
     required this.body,
     required this.createdAt,
+    this.imageUrl,
     this.readAt,
   });
 
@@ -46,6 +47,7 @@ class ChatMessage {
       id: json['id'] as String? ?? '',
       senderId: json['senderId'] as String? ?? '',
       body: json['body'] as String? ?? '',
+      imageUrl: json['imageUrl'] as String?,
       readAt: json['readAt'] as String?,
       createdAt:
           DateTime.tryParse(json['createdAt'] as String? ?? '') ?? DateTime.now(),
@@ -56,6 +58,7 @@ class ChatMessage {
   final String senderId;
   final String body;
   final DateTime createdAt;
+  final String? imageUrl;
   final String? readAt;
 
   bool get isRead => readAt != null;
@@ -65,6 +68,7 @@ class ChatMessage {
         senderId: senderId,
         body: body,
         createdAt: createdAt,
+        imageUrl: imageUrl,
         readAt: readAt ?? this.readAt,
       );
 }
@@ -306,14 +310,25 @@ class ChatController extends StateNotifier<ChatState> {
     }
   }
 
-  Future<bool> send(String text) async {
+  Future<bool> send(String text, {String? imageUrl}) async {
     final trimmed = text.trim();
-    if (trimmed.isEmpty || state.sending) return false;
+    final image = imageUrl?.trim();
+    if ((trimmed.isEmpty && (image == null || image.isEmpty)) || state.sending) {
+      return false;
+    }
     state = state.copyWith(sending: true, clearSendError: true);
     try {
       final ack = target.kind == ChatKind.room
-          ? await realtime.sendRoomMessage(target.id, trimmed)
-          : await realtime.sendConversationMessage(target.id, trimmed);
+          ? await realtime.sendRoomMessage(
+              target.id,
+              trimmed,
+              imageUrl: image,
+            )
+          : await realtime.sendConversationMessage(
+              target.id,
+              trimmed,
+              imageUrl: image,
+            );
       if (ack['ok'] == true) {
         if (!mounted) return true;
         state = state.copyWith(sending: false);
@@ -321,8 +336,16 @@ class ChatController extends StateNotifier<ChatState> {
         return true;
       }
       final saved = target.kind == ChatKind.room
-          ? await repository.sendRoomMessage(target.id, trimmed)
-          : await repository.sendConversationMessage(target.id, trimmed);
+          ? await repository.sendRoomMessage(
+              target.id,
+              trimmed,
+              imageUrl: image,
+            )
+          : await repository.sendConversationMessage(
+              target.id,
+              trimmed,
+              imageUrl: image,
+            );
       if (!mounted) return true;
       state = state.copyWith(sending: false);
       _add(ChatMessage.fromApi(saved));

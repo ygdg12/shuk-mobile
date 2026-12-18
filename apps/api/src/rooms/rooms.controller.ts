@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -10,7 +11,15 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength } from 'class-validator';
+import {
+  IsInt,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+} from 'class-validator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { RoomsService } from './rooms.service';
@@ -22,9 +31,15 @@ class InviteUserDto {
 }
 
 class SendMessageDto {
+  @IsOptional()
   @IsString()
-  @MinLength(1)
-  text!: string;
+  @MaxLength(4000)
+  text?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2048)
+  imageUrl?: string;
 }
 
 /** Query DTO: values arrive as strings from the URL, so `take` needs @Type. */
@@ -98,7 +113,12 @@ export class RoomsController {
     @Param('id') id: string,
     @Body() dto: SendMessageDto,
   ) {
-    return this.rooms.sendMessage(user.sub, id, dto.text);
+    const text = dto.text?.trim() ?? '';
+    const imageUrl = dto.imageUrl?.trim();
+    if (!text && !imageUrl) {
+      throw new BadRequestException('A message needs text or an image');
+    }
+    return this.rooms.sendMessage(user.sub, id, text, imageUrl);
   }
 
   @Post(':id/read')

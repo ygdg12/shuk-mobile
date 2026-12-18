@@ -105,12 +105,18 @@ export class DmsService {
       conversationId: m.conversationId,
       senderId: m.senderId,
       body: decryptText(m.ciphertext),
+      imageUrl: m.imageUrl ?? null,
       readAt: m.readAt,
       createdAt: m.createdAt,
     }));
   }
 
-  async sendMessage(userId: string, conversationId: string, text: string) {
+  async sendMessage(
+    userId: string,
+    conversationId: string,
+    text: string,
+    imageUrl?: string | null,
+  ) {
     await this.assertParticipant(userId, conversationId);
     const convo = await this.conversations.findOne({ where: { id: conversationId } });
     if (!convo) throw new NotFoundException('Conversation not found');
@@ -121,6 +127,7 @@ export class DmsService {
           conversationId,
           senderId: userId,
           ciphertext: encryptText(text),
+          imageUrl: imageUrl ?? null,
           readAt: null,
         }),
       );
@@ -130,11 +137,13 @@ export class DmsService {
     });
 
     const recipientId = convo.user1Id === userId ? convo.user2Id : convo.user1Id;
+    const sender = await this.users.findOne({ where: { id: userId } });
     const shaped = {
       id: msg.id,
       conversationId,
       senderId: userId,
       body: text,
+      imageUrl: msg.imageUrl ?? null,
       readAt: null,
       createdAt: msg.createdAt,
     };
@@ -142,6 +151,12 @@ export class DmsService {
       conversationId,
       fromUserId: userId,
       messageId: msg.id,
+      actorUsername: sender?.username ?? null,
+      snippet: text
+        ? text.slice(0, 80)
+        : msg.imageUrl
+          ? 'Sent an image'
+          : undefined,
     });
     return shaped;
   }
@@ -157,6 +172,12 @@ export class DmsService {
         userId,
       })
       .execute();
+    void this.notifications.markReadByPayload?.(
+      userId,
+      NotificationType.DM_MESSAGE,
+      'conversationId',
+      conversationId,
+    );
     return { read: true };
   }
 

@@ -21,32 +21,54 @@ class ShukApp extends ConsumerStatefulWidget {
   ConsumerState<ShukApp> createState() => _ShukAppState();
 }
 
-class _ShukAppState extends ConsumerState<ShukApp> {
+class _ShukAppState extends ConsumerState<ShukApp>
+    with WidgetsBindingObserver {
   final _messengerKey = GlobalKey<ScaffoldMessengerState>();
   final Map<String, DateTime> _seenAlerts = {};
   StreamSubscription<RemoteMessage>? _pushSub;
   StreamSubscription<RemoteMessage>? _openedSub;
+  StreamSubscription<Map<String, dynamic>>? _localOpenedSub;
   StreamSubscription<Map<String, dynamic>>? _roomRequestSub;
+  StreamSubscription<Map<String, dynamic>>? _liveNotificationSub;
+  StreamSubscription<RealtimeStatus>? _realtimeStatusSub;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     final push = ref.read(pushNotificationsProvider);
+    final realtime = ref.read(realtimeProvider);
     _pushSub = push.messages.listen(_showPush);
     _openedSub = FirebaseMessaging.onMessageOpenedApp.listen((message) {
       unawaited(_openFromPush(message.data));
     });
-    _roomRequestSub = ref
-        .read(realtimeProvider)
-        .roomRequestEvents
-        .listen(_onRoomRequest);
+    _localOpenedSub = push.openedPayloads.listen((data) {
+      unawaited(_openFromPush(data));
+    });
+    _roomRequestSub = realtime.roomRequestEvents.listen(_onRoomRequest);
+    _liveNotificationSub = realtime.notificationEvents.listen(_onLiveAlert);
+    _realtimeStatusSub = realtime.statusChanges.listen((status) {
+      if (status == RealtimeStatus.connected &&
+          ref.read(sessionProvider).isRegistered) {
+        unawaited(ref.read(notificationsProvider.notifier).refresh());
+      }
+    });
     unawaited(
-      push.initialMessage().then((message) async {
-        if (message == null) return;
+      push.initialLaunchData().then((data) async {
+        if (data == null) return;
         await ref.read(sessionProvider.notifier).restored;
-        unawaited(_openFromPush(message.data));
+        unawaited(_openFromPush(data));
       }),
     );
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        ref.read(sessionProvider).isRegistered) {
+      unawaited(ref.read(pushNotificationsProvider).ensureRegistered());
+      unawaited(ref.read(notificationsProvider.notifier).refresh());
+    }
   }
 
   bool _markAlertSeen(String key) {
@@ -126,8 +148,8 @@ class _ShukAppState extends ConsumerState<ShukApp> {
     if (!mounted || !ref.read(sessionProvider).isRegistered) return;
     final route = await _routeFromPush(data);
     final id = data['notificationId'] as String?;
-    if (id != null) {
-      unawaited(ref.read(notificationsProvider.notifier).markRead(id));
+    if (id != null && id.isNotEmpty) {
+      await ref.read(notificationsProvider.notifier).markRead(id);
     }
     unawaited(ref.read(notificationsProvider.notifier).refresh());
     if (!mounted || route == null) return;
@@ -161,19 +183,58 @@ class _ShukAppState extends ConsumerState<ShukApp> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _pushSub?.cancel();
     _openedSub?.cancel();
+    _localOpenedSub?.cancel();
     _roomRequestSub?.cancel();
+    _liveNotificationSub?.cancel();
+    _realtimeStatusSub?.cancel();
     super.dispose();
+  }
+
+  void _onLiveAlert(Map<String, dynamic> event) {
+    if (!mounted || !ref.read(sessionProvider).isRegistered) return;
+    unawaited(ref.read(pushNotificationsProvider).showLiveNotification(event));
+    final id = event['id'] as String?;
+    final type = event['type'] as String? ?? '';
+    final payload = asMap(event['payload']) ?? const <String, dynamic>{};
+    final requestId = payload['requestId'] as String?;
+    if (id != null && !_markAlertSeen('notif:$id')) return;
+    if (requestId != null && !_markAlertSeen('req:$requestId')) return;
+    final copy = notificationAlertCopy(type, payload);
+    _messengerKey.currentState?.showSnackBar(
+      SnackBar(
+        content: Text(copy.title),
+        duration: const Duration(seconds: 4),
+        action: SnackBarAction(
+          label: 'Open',
+          onPressed: () => unawaited(
+            _openFromPush({
+              'notificationId': ?id,
+              'type': type,
+              ...payload,
+            }),
+          ),
+        ),
+      ),
+    );
   }
 
   void _showPush(RemoteMessage message) {
     unawaited(ref.read(notificationsProvider.notifier).refresh());
+    final id = message.data['notificationId'] as String?;
+    if (id != null && !_markAlertSeen('notif:$id')) return;
     final requestId = message.data['requestId'] as String?;
     if (requestId != null && !_markAlertSeen('req:$requestId')) return;
     final notification = message.notification;
-    final text = notification?.title ?? message.data['type'] as String?;
-    if (text == null) return;
+    final copy = notificationAlertCopy(
+      message.data['type'] as String? ?? '',
+      payloadFromPush(message.data),
+    );
+    final text = (notification?.title ?? '').trim().isNotEmpty
+        ? notification!.title!.trim()
+        : copy.title;
     _messengerKey.currentState?.showSnackBar(
       SnackBar(
         content: Text(text),

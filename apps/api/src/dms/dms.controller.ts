@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
@@ -9,7 +10,15 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsInt, IsOptional, IsString, Max, Min, MinLength } from 'class-validator';
+import {
+  IsInt,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+} from 'class-validator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { DmsService } from './dms.service';
@@ -21,9 +30,15 @@ class StartDmDto {
 }
 
 class SendDmDto {
+  @IsOptional()
   @IsString()
-  @MinLength(1)
-  text!: string;
+  @MaxLength(4000)
+  text?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2048)
+  imageUrl?: string;
 }
 
 /** Query DTO: values arrive as strings from the URL, so `take` needs @Type. */
@@ -73,7 +88,12 @@ export class DmsController {
     @Param('id') id: string,
     @Body() dto: SendDmDto,
   ) {
-    return this.dms.sendMessage(user.sub, id, dto.text);
+    const text = dto.text?.trim() ?? '';
+    const imageUrl = dto.imageUrl?.trim();
+    if (!text && !imageUrl) {
+      throw new BadRequestException('A message needs text or an image');
+    }
+    return this.dms.sendMessage(user.sub, id, text, imageUrl);
   }
 
   @Post(':id/read')

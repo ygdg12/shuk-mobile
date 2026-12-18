@@ -35,6 +35,7 @@ class RealtimeClient {
   final _roomRequestEvents = StreamController<Map<String, dynamic>>.broadcast();
   final _notificationEvents =
       StreamController<Map<String, dynamic>>.broadcast();
+  final _unreadCountEvents = StreamController<int>.broadcast();
   final _statusEvents = StreamController<RealtimeStatus>.broadcast();
 
   io.Socket? _rooms;
@@ -79,6 +80,8 @@ class RealtimeClient {
   Stream<Map<String, dynamic>> get notificationEvents =>
       _notificationEvents.stream;
 
+  Stream<int> get unreadCountEvents => _unreadCountEvents.stream;
+
   Stream<RealtimeStatus> get statusChanges => _statusEvents.stream;
 
   /// Opens both namespaces. Safe to call repeatedly; only the first call
@@ -111,8 +114,16 @@ class RealtimeClient {
     await _ack(_rooms, 'leave', {'roomId': roomId});
   }
 
-  Future<Map<String, dynamic>> sendRoomMessage(String roomId, String text) {
-    return _ack(_rooms, 'message', {'roomId': roomId, 'text': text});
+  Future<Map<String, dynamic>> sendRoomMessage(
+    String roomId,
+    String text, {
+    String? imageUrl,
+  }) {
+    return _ack(_rooms, 'message', {
+      'roomId': roomId,
+      'text': text,
+      'imageUrl': ?imageUrl,
+    });
   }
 
   Future<Map<String, dynamic>> joinConversation(String conversationId) async {
@@ -128,11 +139,13 @@ class RealtimeClient {
 
   Future<Map<String, dynamic>> sendConversationMessage(
     String conversationId,
-    String text,
-  ) {
+    String text, {
+    String? imageUrl,
+  }) {
     return _ack(_dms, 'message', {
       'conversationId': conversationId,
       'text': text,
+      'imageUrl': ?imageUrl,
     });
   }
 
@@ -161,6 +174,7 @@ class RealtimeClient {
     _typingEvents.close();
     _roomRequestEvents.close();
     _notificationEvents.close();
+    _unreadCountEvents.close();
     _statusEvents.close();
   }
 
@@ -187,6 +201,7 @@ class RealtimeClient {
       const <String>{},
       onMessage: (_) {},
       onNotification: _notificationEvents.add,
+      onUnreadCount: _unreadCountEvents.add,
     );
     _setStatus(RealtimeStatus.connecting);
   }
@@ -214,6 +229,7 @@ class RealtimeClient {
     void Function(Map<String, dynamic>)? onTyping,
     void Function(Map<String, dynamic>)? onRoomRequest,
     void Function(Map<String, dynamic>)? onNotification,
+    void Function(int)? onUnreadCount,
   }) {
     final key = path == '/rooms' ? 'roomId' : 'conversationId';
     final socket = io.io(
@@ -306,6 +322,15 @@ class RealtimeClient {
         if (!isCurrent()) return;
         final map = asMap(data);
         if (map != null) onNotification(map);
+      });
+    }
+
+    if (onUnreadCount != null) {
+      socket.on('unread_count', (data) {
+        if (!isCurrent()) return;
+        final map = asMap(data);
+        final count = map?['count'];
+        if (count is int) onUnreadCount(count);
       });
     }
 

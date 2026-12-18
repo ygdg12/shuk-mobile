@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shuk_mobile/core/media_upload.dart';
 import 'package:shuk_mobile/core/realtime_client.dart';
 import 'package:shuk_mobile/core/theme.dart';
 import 'package:shuk_mobile/features/auth/session.dart';
@@ -22,6 +23,25 @@ class _FakeChatRepository extends ChatRepository {
   List<Map<String, dynamic>> rows = const [];
   int pageLoads = 0;
   String? oldestRequestedBefore;
+  final sentMessages = <Map<String, dynamic>>[];
+
+  @override
+  Future<Map<String, dynamic>> sendConversationMessage(
+    String conversationId,
+    String text, {
+    String? imageUrl,
+  }) async {
+    final row = {
+      'id': 'sent-${sentMessages.length + 1}',
+      'conversationId': conversationId,
+      'senderId': 'u1',
+      'body': text,
+      'imageUrl': imageUrl,
+      'createdAt': DateTime.now().toUtc().toIso8601String(),
+    };
+    sentMessages.add(row);
+    return row;
+  }
 
   @override
   Future<List<Map<String, dynamic>>> conversationMessages(
@@ -238,5 +258,57 @@ void main() {
     expect((clipboard.arguments as Map)['text'], 'Message 3');
 
     realtime.typingCtl.close();
+  });
+
+  testWidgets('emoji tray inserts multiple emojis safely and sends message', (
+    tester,
+  ) async {
+    final repo = _FakeChatRepository();
+    final realtime = _FakeRealtime();
+
+    await tester.pumpWidget(
+      _app(target: target, repo: repo, realtime: realtime),
+    );
+    await tester.pump(const Duration(milliseconds: 20));
+
+    await tester.tap(find.byTooltip('Add emoji'));
+    await tester.pumpAndSettle();
+
+    // Tapping without focusing the input previously threw RangeError (-1).
+    await tester.tap(find.text('😀'));
+    await tester.pump();
+    await tester.tap(find.text('Reactions'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('🔥'));
+    await tester.pump();
+
+    expect(find.text('😀🔥'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Send'));
+    await tester.pumpAndSettle();
+
+    expect(repo.sentMessages.length, 1);
+    expect(repo.sentMessages.first['body'], '😀🔥');
+    expect(find.text('😀🔥'), findsOneWidget);
+
+    realtime.typingCtl.close();
+  });
+
+  test('detectImageMime prefers actual magic bytes and normalizes MIME aliases', () {
+    final jpegBytes = [0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10];
+    final pngBytes = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a];
+
+    expect(
+      detectImageMime(jpegBytes, declaredMime: 'image/png', fileName: 'photo.png'),
+      'image/jpeg',
+    );
+    expect(
+      detectImageMime(pngBytes, declaredMime: 'image/x-png'),
+      'image/png',
+    );
+    expect(
+      detectImageMime([1, 2, 3], declaredMime: 'IMAGE/JPG'),
+      'image/jpeg',
+    );
   });
 }

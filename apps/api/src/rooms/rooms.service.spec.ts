@@ -311,6 +311,7 @@ describe('RoomsService', () => {
         roomId: 'room-1',
         senderId: 'user-1',
         body: 'one more level',
+        imageUrl: null,
         createdAt: new Date('2026-01-04T00:00:00Z'),
       });
       // The row itself only ever holds ciphertext, never the text.

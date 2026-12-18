@@ -38,7 +38,10 @@ function service() {
   const messages = fakeRepo<any>();
   const users = fakeRepo<any>();
   const blocks = fakeRepo<any>();
-  const notifications = { create: jest.fn().mockResolvedValue(undefined) };
+  const notifications = {
+    create: jest.fn().mockResolvedValue(undefined),
+    markReadByPayload: jest.fn().mockResolvedValue(undefined),
+  };
   const manager = fakeManager({
     id: 'msg-1',
     createdAt: new Date('2026-01-04T00:00:00Z'),
@@ -328,6 +331,7 @@ describe('DmsService', () => {
         conversationId: 'convo-1',
         senderId: 'user-1',
         body: 'on my way',
+        imageUrl: null,
         readAt: null,
         createdAt: new Date('2026-01-04T00:00:00Z'),
       });
@@ -342,6 +346,7 @@ describe('DmsService', () => {
           conversationId: 'convo-1',
           fromUserId: 'user-1',
           messageId: 'msg-1',
+          snippet: 'on my way',
         }),
       );
       // Written inside one transaction: message row and thread bump together.
@@ -377,6 +382,12 @@ describe('DmsService', () => {
       await expect(instance.markRead('user-1', 'convo-1')).resolves.toEqual({
         read: true,
       });
+      expect(fixture.notifications.markReadByPayload).toHaveBeenCalledWith(
+        'user-1',
+        NotificationType.DM_MESSAGE,
+        'conversationId',
+        'convo-1',
+      );
 
       const qb = messages.createQueryBuilder.mock.results[0].value;
       expect(qb.set).toHaveBeenCalledWith({ readAt: expect.any(Date) });

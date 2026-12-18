@@ -13,6 +13,7 @@ import { EmailVerificationAttempts1731100000000 } from './1731100000000-EmailVer
 import { AuthDevices1731200000000 } from './1731200000000-AuthDevices';
 import { CommunityInvitations1731300000000 } from './1731300000000-CommunityInvitations';
 import { UserProfileBanner1731400000000 } from './1731400000000-UserProfileBanner';
+import { ChatMessageImages1731500000000 } from './1731500000000-ChatMessageImages';
 
 /**
  * Migrations are imported explicitly (rather than discovered via a glob) so
@@ -35,4 +36,5 @@ export const MIGRATIONS = [
   AuthDevices1731200000000,
   CommunityInvitations1731300000000,
   UserProfileBanner1731400000000,
+  ChatMessageImages1731500000000,
 ];

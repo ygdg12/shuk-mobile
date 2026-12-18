@@ -15,6 +15,17 @@ import { RoomsService } from './rooms.service';
 /** Socket.IO room every one of a user's connections joins on handshake. */
 const userRoom = (userId: string) => `user:${userId}`;
 
+const allowedImageUrl = (raw?: string): string | null => {
+  const value = raw?.trim();
+  if (!value || value.length > 2048) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'http:' || url.protocol === 'https:' ? value : null;
+  } catch {
+    return null;
+  }
+};
+
 @WebSocketGateway({ namespace: '/rooms', cors: { origin: '*' } })
 @Injectable()
 export class RoomsGateway implements OnGatewayConnection, OnGatewayDisconnect {
@@ -79,19 +90,27 @@ export class RoomsGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @SubscribeMessage('message')
   async sendMessage(
     @ConnectedSocket() client: Socket,
-    @MessageBody() body: { roomId?: string; text?: string },
+    @MessageBody() body: { roomId?: string; text?: string; imageUrl?: string },
   ) {
     const userId = client.data.userId as string | undefined;
-    if (!userId || !body?.roomId || !body.text?.trim()) {
+    const text = body?.text?.trim() ?? '';
+    const imageUrl = allowedImageUrl(body?.imageUrl);
+    if (!userId || !body?.roomId || (!text && !imageUrl)) {
       return { ok: false };
     }
     try {
-      const saved = await this.roomsService.sendMessage(userId, body.roomId, body.text.trim());
+      const saved = await this.roomsService.sendMessage(
+        userId,
+        body.roomId,
+        text,
+        imageUrl,
+      );
       const payload = {
         id: saved.id,
         roomId: body.roomId,
         senderId: userId,
-        body: body.text.trim(),
+        body: text,
+        imageUrl: saved.imageUrl,
         createdAt: saved.createdAt,
       };
       this.server.to(body.roomId).emit('message', payload);

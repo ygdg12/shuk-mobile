@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -6,6 +8,7 @@ import '../../../core/api_error.dart';
 import '../../../core/theme.dart';
 import '../../../core/ui/shuk_back_button.dart';
 import '../../../core/ui/states.dart';
+import '../../notifications/notifications_controller.dart';
 import '../chat_repository.dart';
 
 /// Turns an invite link into membership, then hands over to the room.
@@ -46,6 +49,14 @@ class _JoinRoomScreenState extends ConsumerState<JoinRoomScreen> {
           .read(chatRepositoryProvider)
           .joinRoom(widget.token);
       if (!mounted) return;
+      final roomId = room['roomId'] as String?;
+      if (roomId != null) {
+        unawaited(
+          ref
+              .read(notificationsProvider.notifier)
+              .markContextRead(roomId: roomId),
+        );
+      }
       context.go('/chats/room/${room['roomId']}');
     } catch (e) {
       if (!mounted) return;

@@ -14,10 +14,16 @@ class NotificationsRepository {
 
   final Dio _dio;
 
-  Future<Map<String, dynamic>> list({String? cursor}) async {
+  Future<Map<String, dynamic>> list({
+    String? cursor,
+    bool unreadOnly = false,
+  }) async {
     final res = await _dio.get(
       '/notifications',
-      queryParameters: cursor == null ? null : {'cursor': cursor},
+      queryParameters: {
+        'cursor': ?cursor,
+        if (unreadOnly) 'unreadOnly': 'true',
+      },
     );
     return res.data as Map<String, dynamic>;
   }

@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api_client.dart';
+import '../../core/media_upload.dart';
 
 final usersRepositoryProvider = Provider<UsersRepository>((ref) {
   return UsersRepository(ref.watch(dioProvider));
@@ -128,11 +129,10 @@ class UsersRepository {
     final presign = await request(mimeType: mimeType, sizeBytes: bytes.length);
     // A dedicated client, not the authenticated one: the presigned URL already
     // carries its own credentials and points at storage, not the API.
-    final uploader = Dio();
-    await uploader.put(
-      presign['uploadUrl'] as String,
-      data: bytes,
-      options: Options(headers: {'Content-Type': mimeType}),
+    await uploadMediaBytes(
+      uploadUrl: presign['uploadUrl'] as String,
+      bytes: bytes,
+      mimeType: mimeType,
     );
     return commit(key: presign['key'] as String, mimeType: mimeType);
   }

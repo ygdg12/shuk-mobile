@@ -6,12 +6,27 @@ import { resolve } from 'path';
 import { In, Repository } from 'typeorm';
 
 export abstract class PushProvider {
+  readonly isReady?: boolean;
   abstract send(
     userId: string,
     title: string,
     body: string,
     data?: Record<string, string>,
   ): Promise<void>;
+}
+
+const ANDROID_NOTIFICATION_CHANNEL_ID = 'shuk_notifications';
+
+function cleanEnv(value: string | undefined): string {
+  let current = (value ?? '').trim();
+  while (
+    current.length >= 2 &&
+    ((current.startsWith('"') && current.endsWith('"')) ||
+      (current.startsWith("'") && current.endsWith("'")))
+  ) {
+    current = current.slice(1, -1).trim();
+  }
+  return current;
 }
 
 type ServiceAccount = {
@@ -40,14 +55,21 @@ export class FcmPushProvider implements PushProvider, OnModuleInit {
   ) {}
 
   async onModuleInit(): Promise<void> {
-    if (process.env.FCM_ENABLED !== 'true') {
-      this.log.log('FCM disabled (set FCM_ENABLED=true to enable push)');
+    const flag = cleanEnv(process.env.FCM_ENABLED).toLowerCase();
+    const hasInlineCreds = Boolean(
+      cleanEnv(process.env.FIREBASE_SERVICE_ACCOUNT) ||
+        (cleanEnv(process.env.FIREBASE_PROJECT_ID) &&
+          cleanEnv(process.env.FIREBASE_CLIENT_EMAIL) &&
+          cleanEnv(process.env.FIREBASE_PRIVATE_KEY)),
+    );
+    if (flag === 'false' || (flag !== 'true' && !hasInlineCreds)) {
+      this.log.log('FCM disabled (set FCM_ENABLED=true and Firebase credentials to enable push)');
       return;
     }
     const account = this.loadServiceAccount();
     if (!account) {
       this.log.warn(
-        'FCM_ENABLED=true but no service account found; push notifications are disabled',
+        'FCM enabled but no valid service account found; push notifications are disabled. Set FIREBASE_SERVICE_ACCOUNT or FIREBASE_PROJECT_ID/CLIENT_EMAIL/PRIVATE_KEY.',
       );
       return;
     }
@@ -67,10 +89,16 @@ export class FcmPushProvider implements PushProvider, OnModuleInit {
       }
       this.admin = admin;
       this.ready = true;
-      this.log.log('FCM push provider initialised');
+      this.log.log(
+        `FCM push provider initialised (project=${account.projectId}, client=${account.clientEmail})`,
+      );
     } catch (err) {
       this.log.error({ err }, 'Failed to initialise FCM');
     }
+  }
+
+  get isReady(): boolean {
+    return this.ready;
   }
 
   async send(
@@ -91,8 +119,19 @@ export class FcmPushProvider implements PushProvider, OnModuleInit {
         tokens,
         notification: { title, body },
         data,
-        android: { priority: 'high' },
-        apns: { payload: { aps: { sound: 'default' } } },
+        android: {
+          priority: 'high',
+          notification: {
+            channelId: ANDROID_NOTIFICATION_CHANNEL_ID,
+            sound: 'default',
+            defaultVibrateTimings: true,
+            clickAction: 'FLUTTER_NOTIFICATION_CLICK',
+          },
+        },
+        apns: {
+          headers: { 'apns-priority': '10' },
+          payload: { aps: { sound: 'default' } },
+        },
       });
 
       const stale: string[] = [];
@@ -105,7 +144,10 @@ export class FcmPushProvider implements PushProvider, OnModuleInit {
         ) {
           stale.push(tokens[i]);
         } else {
-          this.log.warn({ userId, code }, 'FCM send failed');
+          this.log.warn(
+            { userId, code, message: r.error?.message },
+            'FCM send failed',
+          );
         }
       });
       if (stale.length) {
@@ -118,12 +160,12 @@ export class FcmPushProvider implements PushProvider, OnModuleInit {
   }
 
   private loadServiceAccount(): ServiceAccount | null {
-    const inline = process.env.FIREBASE_SERVICE_ACCOUNT?.trim();
+    const inline = cleanEnv(process.env.FIREBASE_SERVICE_ACCOUNT);
     if (inline) {
       return this.parse(inline, 'FIREBASE_SERVICE_ACCOUNT');
     }
 
-    const path = process.env.FIREBASE_SERVICE_ACCOUNT_PATH?.trim();
+    const path = cleanEnv(process.env.FIREBASE_SERVICE_ACCOUNT_PATH);
     if (path) {
       // The API runs with different working directories (repo root via
       // `pnpm api:dev`, `apps/api` inside Docker), so try the path as given
@@ -148,15 +190,15 @@ export class FcmPushProvider implements PushProvider, OnModuleInit {
       }
     }
 
-    const projectId = process.env.FIREBASE_PROJECT_ID?.trim();
-    const clientEmail = process.env.FIREBASE_CLIENT_EMAIL?.trim();
-    const privateKey = process.env.FIREBASE_PRIVATE_KEY?.trim();
+    const projectId = cleanEnv(process.env.FIREBASE_PROJECT_ID);
+    const clientEmail = cleanEnv(process.env.FIREBASE_CLIENT_EMAIL);
+    const privateKey = cleanEnv(process.env.FIREBASE_PRIVATE_KEY);
     if (projectId && clientEmail && privateKey) {
       return {
         projectId,
         clientEmail,
         // Env vars usually carry the key with escaped newlines.
-        privateKey: privateKey.replace(/\\n/g, '\n'),
+        privateKey: privateKey.replace(/\\\\n/g, '\n').replace(/\\n/g, '\n'),
       };
     }
 
@@ -164,11 +206,20 @@ export class FcmPushProvider implements PushProvider, OnModuleInit {
   }
 
   private parse(raw: string, source: string): ServiceAccount | null {
+    let text = raw.trim();
+    if (!text.startsWith('{')) {
+      try {
+        const decoded = Buffer.from(text, 'base64').toString('utf8').trim();
+        if (decoded.startsWith('{')) text = decoded;
+      } catch {
+        // Not base64; fall through to JSON.parse for logging.
+      }
+    }
     try {
-      const json = JSON.parse(raw) as Record<string, string>;
-      const projectId = json.project_id ?? json.projectId;
-      const clientEmail = json.client_email ?? json.clientEmail;
-      const privateKey = json.private_key ?? json.privateKey;
+      const json = JSON.parse(text) as Record<string, string>;
+      const projectId = (json.project_id ?? json.projectId ?? '').trim();
+      const clientEmail = (json.client_email ?? json.clientEmail ?? '').trim();
+      const privateKey = (json.private_key ?? json.privateKey ?? '').trim();
       if (!projectId || !clientEmail || !privateKey) {
         this.log.error(`Service account from ${source} is missing required fields`);
         return null;
@@ -176,7 +227,7 @@ export class FcmPushProvider implements PushProvider, OnModuleInit {
       return {
         projectId,
         clientEmail,
-        privateKey: privateKey.replace(/\\n/g, '\n'),
+        privateKey: privateKey.replace(/\\\\n/g, '\n').replace(/\\n/g, '\n'),
       };
     } catch (err) {
       this.log.error({ err, source }, 'Invalid FCM service account JSON');

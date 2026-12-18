@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api_client.dart';
+import '../../core/media_upload.dart';
 
 final postsRepositoryProvider = Provider<PostsRepository>((ref) {
   return PostsRepository(ref.watch(dioProvider));
@@ -84,11 +85,10 @@ class PostsRepository {
       mimeType: mimeType,
       sizeBytes: bytes.length,
     );
-    final uploader = Dio();
-    await uploader.put(
-      presign['uploadUrl'] as String,
-      data: bytes,
-      options: Options(headers: {'Content-Type': mimeType}),
+    await uploadMediaBytes(
+      uploadUrl: presign['uploadUrl'] as String,
+      bytes: bytes,
+      mimeType: mimeType,
     );
     final res = await _dio.post(
       '/posts',

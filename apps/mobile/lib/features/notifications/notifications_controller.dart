@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/formatting.dart';
+import '../../core/push_notifications.dart';
 import '../../core/realtime_client.dart';
 import '../auth/session.dart';
 import 'notifications_repository.dart';
@@ -54,14 +55,21 @@ class NotificationsController extends StateNotifier<NotificationsState> {
   NotificationsController(
     this._repo,
     Stream<Map<String, dynamic>> events,
-    bool signedIn,
-  ) : super(const NotificationsState()) {
+    bool signedIn, {
+    Stream<int>? unreadCounts,
+    this.onClearedNotification,
+    this.onClearedAll,
+  }) : super(const NotificationsState()) {
     _events = events.listen(_onLive);
+    _unreadSub = unreadCounts?.listen(_onUnreadCount);
     if (signedIn) unawaited(refresh());
   }
 
   final NotificationsRepository _repo;
+  final Future<void> Function(String id)? onClearedNotification;
+  final Future<void> Function()? onClearedAll;
   StreamSubscription<Map<String, dynamic>>? _events;
+  StreamSubscription<int>? _unreadSub;
   int _generation = 0;
 
   Future<void> refresh() => _load(reset: true);
@@ -74,32 +82,61 @@ class NotificationsController extends StateNotifier<NotificationsState> {
 
   Future<void> markRead(String id) async {
     final index = state.items.indexWhere((item) => item['id'] == id);
-    if (index < 0) {
-      try {
-        await _repo.markRead(id);
-      } catch (_) {}
-      return;
-    }
-
     final previous = state.items;
     final previousCount = state.unreadCount;
-    final wasUnread = previous[index]['readAt'] == null;
-    final updated = List<Map<String, dynamic>>.from(previous);
-    updated[index] = <String, dynamic>{
-      ...previous[index],
-      'readAt': DateTime.now().toUtc().toIso8601String(),
-    };
-    state = state.copyWith(
-      items: updated,
-      unreadCount: wasUnread && state.unreadCount > 0
-          ? state.unreadCount - 1
-          : state.unreadCount,
-    );
+
+    if (index >= 0) {
+      final wasUnread = previous[index]['readAt'] == null;
+      final updated = List<Map<String, dynamic>>.from(previous);
+      updated[index] = <String, dynamic>{
+        ...previous[index],
+        'readAt': DateTime.now().toUtc().toIso8601String(),
+      };
+      state = state.copyWith(
+        items: updated,
+        unreadCount: wasUnread && state.unreadCount > 0
+            ? state.unreadCount - 1
+            : state.unreadCount,
+      );
+    } else if (state.unreadCount > 0) {
+      state = state.copyWith(unreadCount: state.unreadCount - 1);
+    }
 
     try {
       await _repo.markRead(id);
-    } catch (e) {
+      if (onClearedNotification != null) {
+        unawaited(onClearedNotification!(id));
+      }
+    } catch (_) {
       state = state.copyWith(items: previous, unreadCount: previousCount);
+    }
+  }
+
+  /// Marks any loaded unread notifications belonging to a conversation, room,
+  /// room request, or post as read locally when the user opens or resolves that
+  /// item directly (e.g. from Inbox / DMs / Post screen), and notifies server.
+  Future<void> markContextRead({
+    String? conversationId,
+    String? roomId,
+    String? requestId,
+    String? postId,
+  }) async {
+    final matchingIds = <String>[];
+    for (final item in state.items) {
+      if (item['readAt'] != null) continue;
+      final id = item['id'] as String?;
+      if (id == null) continue;
+      final payload = asMap(item['payload']) ?? const {};
+      final matches =
+          (conversationId != null &&
+              payload['conversationId'] == conversationId) ||
+          (requestId != null && payload['requestId'] == requestId) ||
+          (roomId != null && payload['roomId'] == roomId) ||
+          (postId != null && payload['postId'] == postId);
+      if (matches) matchingIds.add(id);
+    }
+    for (final id in matchingIds) {
+      await markRead(id);
     }
   }
 
@@ -120,6 +157,9 @@ class NotificationsController extends StateNotifier<NotificationsState> {
 
     try {
       await _repo.markAllRead();
+      if (onClearedAll != null) {
+        unawaited(onClearedAll!());
+      }
     } catch (_) {
       state = state.copyWith(items: previous, unreadCount: previousCount);
     }
@@ -127,17 +167,21 @@ class NotificationsController extends StateNotifier<NotificationsState> {
 
   void reset() {
     _generation++;
-    state = const NotificationsState();
+    state = const NotificationsState(initialized: false, loading: false);
+    if (onClearedAll != null) {
+      unawaited(onClearedAll!());
+    }
   }
 
   @override
   void dispose() {
     unawaited(_events?.cancel() ?? Future<void>.value());
+    unawaited(_unreadSub?.cancel() ?? Future<void>.value());
     super.dispose();
   }
 
   Future<void> _load({required bool reset, String? cursor}) async {
-    if (reset ? state.loading : state.loadingMore) return;
+    if (!reset && state.loadingMore) return;
     final generation = ++_generation;
     state = state.copyWith(
       clearNextCursor: reset,
@@ -148,10 +192,36 @@ class NotificationsController extends StateNotifier<NotificationsState> {
 
     try {
       final page = await _repo.list(cursor: cursor);
-      final rows = asMapList(page['data']);
+      var rows = asMapList(page['data']);
       if (generation != _generation) return;
       final count = await _unreadCount(rows);
       if (generation != _generation) return;
+
+      // If older unread notifications sit beyond the newest 20-item page,
+      // fetch unread items directly so the badge count never disagrees with
+      // the visible "New" section or leaves users hunting for old unread rows.
+      if (reset) {
+        final loadedUnread = rows.where((r) => r['readAt'] == null).length;
+        if (count > loadedUnread && page['nextCursor'] != null) {
+          try {
+            final unreadPage = await _repo.list(unreadOnly: true);
+            if (generation != _generation) return;
+            final extraUnread = asMapList(unreadPage['data']);
+            final seenIds = {
+              for (final r in rows)
+                if (r['id'] != null) r['id'],
+            };
+            rows = [
+              ...rows,
+              for (final u in extraUnread)
+                if (u['id'] != null && !seenIds.contains(u['id'])) u,
+            ];
+          } catch (_) {
+            // Optional optimisation; older servers simply ignore unreadOnly.
+          }
+        }
+      }
+
       state = state.copyWith(
         items: reset ? rows : [...state.items, ...rows],
         unreadCount: count,
@@ -179,6 +249,13 @@ class NotificationsController extends StateNotifier<NotificationsState> {
     }
   }
 
+  void _onUnreadCount(int count) {
+    if (count < 0) return;
+    if (state.unreadCount != count) {
+      state = state.copyWith(unreadCount: count);
+    }
+  }
+
   void _onLive(Map<String, dynamic> notification) {
     final id = notification['id'] as String?;
     if (id != null && state.items.any((item) => item['id'] == id)) return;
@@ -198,11 +275,15 @@ class NotificationsController extends StateNotifier<NotificationsState> {
 final notificationsProvider =
     StateNotifierProvider<NotificationsController, NotificationsState>((ref) {
       final repo = ref.watch(notificationsRepositoryProvider);
-      final events = ref.watch(realtimeProvider).notificationEvents;
+      final realtime = ref.watch(realtimeProvider);
+      final push = ref.read(pushNotificationsProvider);
       final controller = NotificationsController(
         repo,
-        events,
+        realtime.notificationEvents,
         ref.read(sessionProvider).isRegistered,
+        unreadCounts: realtime.unreadCountEvents,
+        onClearedNotification: push.clearLocalNotification,
+        onClearedAll: push.clearAllLocalNotifications,
       );
       ref.listen<SessionState>(sessionProvider, (previous, next) {
         if (!next.isRegistered && previous?.isRegistered == true) {

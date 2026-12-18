@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/formatting.dart';
+import '../core/token_store.dart';
 import '../core/ui/shuk_curved_nav_bar.dart';
 import '../core/ui/states.dart';
 import '../features/auth/screens/home_screen.dart';
@@ -10,7 +11,6 @@ import '../features/auth/screens/login_screen.dart';
 import '../features/auth/screens/signup_flow_screen.dart';
 import '../features/auth/screens/verify_email_screen.dart';
 import '../features/auth/session.dart';
-import '../features/splash/splash_screen.dart';
 import '../features/onboarding/onboarding_screen.dart';
 import '../features/chat/screens/chats_screen.dart';
 import '../features/chat/screens/dm_screen.dart';
@@ -50,12 +50,9 @@ final _rootNavigatorKey = GlobalKey<NavigatorState>();
 final routerProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     navigatorKey: _rootNavigatorKey,
-    initialLocation: '/splash',
+    initialLocation: '/login',
     redirect: (context, state) async {
       final location = state.matchedLocation;
-      if (location == '/splash' || location == '/onboarding') {
-        return null;
-      }
 
       // Wait for the persisted session so a cold start cannot bounce a
       // signed-in user to the auth screen.
@@ -64,15 +61,23 @@ final routerProvider = Provider<GoRouter>((ref) {
       final session = ref.read(sessionProvider);
 
       final isAuthRoute = _authPaths.contains(location);
+      final isOnboarding = location == '/onboarding';
 
-      // Registered users have no reason to see the auth screens.
-      if (session.isRegistered && isAuthRoute) return '/home';
-      // Safety net for deep links: personalised screens are unreachable
-      // without an account. In-app entry points show a prompt instead.
-      if (!session.canParticipate &&
-          (_registeredPaths.contains(location) ||
-              _registeredPrefixes.any(location.startsWith))) {
-        return '/login';
+      if (session.isRegistered) {
+        if (isAuthRoute || isOnboarding) return '/home';
+      } else {
+        final hasSeenOnboarding =
+            await secureStorage.read(key: 'has_seen_onboarding') == 'true';
+        if (!hasSeenOnboarding) {
+          return isOnboarding ? null : '/onboarding';
+        }
+        if (isOnboarding) return '/login';
+        // Safety net for deep links: personalised screens are unreachable
+        // without an account. In-app entry points show a prompt instead.
+        if (_registeredPaths.contains(location) ||
+            _registeredPrefixes.any(location.startsWith)) {
+          return '/login';
+        }
       }
       return null;
     },
@@ -84,11 +89,6 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
     ),
     routes: [
-      GoRoute(
-        path: '/splash',
-        parentNavigatorKey: _rootNavigatorKey,
-        builder: (_, _) => const SplashScreen(),
-      ),
       GoRoute(
         path: '/onboarding',
         parentNavigatorKey: _rootNavigatorKey,
@@ -269,9 +269,10 @@ class _AppShell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final unread = ref.watch(
-      notificationsProvider.select((state) => state.unreadCount),
-    );
+    final registered = ref.watch(sessionProvider.select((s) => s.isRegistered));
+    final unread = registered
+        ? ref.watch(notificationsProvider.select((state) => state.unreadCount))
+        : 0;
     return Scaffold(
       body: shell,
       extendBody: true,

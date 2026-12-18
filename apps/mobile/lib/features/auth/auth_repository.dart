@@ -94,6 +94,12 @@ class AuthRepository {
   }
 
   Future<void> logout() async {
+    final hook = TokenStore.beforeLogout;
+    if (hook != null) {
+      try {
+        await hook().timeout(const Duration(seconds: 4));
+      } catch (_) {}
+    }
     final refresh = await _storage.read(key: _kRefreshToken);
     if (refresh != null) {
       try {

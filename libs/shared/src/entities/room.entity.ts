@@ -80,4 +80,7 @@ export class Message extends BaseEntity {
 
   @Column({ name: 'ciphertext', type: 'text' })
   ciphertext!: string;
+
+  @Column({ name: 'image_url', type: 'varchar', length: 2048, nullable: true })
+  imageUrl!: string | null;
 }

@@ -6,16 +6,32 @@ const ALLOWED: Record<string, number[]> = {
   'video/mp4': [0x00, 0x00, 0x00], // ftyp at offset 4; loose check below
 };
 
+export function normalizeMime(raw: string): string {
+  const base = raw.split(';')[0].trim().toLowerCase();
+  if (base === 'image/jpg' || base === 'image/pjpeg') return 'image/jpeg';
+  if (base === 'image/x-png') return 'image/png';
+  return base;
+}
+
 export function isAllowedMime(mime: string): boolean {
-  return mime in ALLOWED || mime.startsWith('video/');
+  const normalized = normalizeMime(mime);
+  return normalized in ALLOWED || normalized.startsWith('video/');
 }
 
 export function verifyMagicBytes(mime: string, buf: Buffer): boolean {
-  if (mime.startsWith('video/')) {
+  const normalized = normalizeMime(mime);
+  if (normalized.startsWith('video/')) {
     return buf.length > 12 && buf.subarray(4, 8).toString() === 'ftyp';
   }
-  const sig = ALLOWED[mime];
-  if (!sig) return false;
+  if (normalized === 'image/webp') {
+    return (
+      buf.length >= 12 &&
+      buf.subarray(0, 4).toString() === 'RIFF' &&
+      buf.subarray(8, 12).toString() === 'WEBP'
+    );
+  }
+  const sig = ALLOWED[normalized];
+  if (!sig || buf.length < sig.length) return false;
   for (let i = 0; i < sig.length; i++) {
     if (buf[i] !== sig[i]) return false;
   }

@@ -20,6 +20,7 @@ export class NotificationsService {
       this.notifications.create({ userId, type, payload }),
     );
     this.gateway.emitToUser(userId, row);
+    void this.emitUnreadCount(userId);
 
     const { title, body } = this.pushContent(type, payload);
     void this.push.send(userId, title, body, this.pushData(row.id, type, payload));
@@ -81,6 +82,15 @@ export class NotificationsService {
           body: typeof p.reason === 'string' ? p.reason : 'See Shuk for details.',
         };
       case NotificationType.ROOM_INVITE:
+        if (p.roomRequestAccepted === true) {
+          return {
+            title: `${who} accepted your room request`,
+            body:
+              typeof p.roomName === 'string'
+                ? `Room “${p.roomName}" is ready — Tap to open.`
+                : 'Your room is ready.',
+          };
+        }
         if (p.isRoomRequest === true || typeof p.requestId === 'string') {
           return {
             title: `${who} wants to create a room with you`,
@@ -95,7 +105,10 @@ export class NotificationsService {
           body: typeof p.roomName === 'string' ? p.roomName : 'Tap to join.',
         };
       case NotificationType.DM_MESSAGE:
-        return { title: 'New direct message', body: snippet || 'Tap to read it.' };
+        return {
+          title: actor ? `New message from ${who}` : 'New direct message',
+          body: snippet || 'Tap to read it.',
+        };
       case NotificationType.REPORT_OUTCOME:
         return {
           title: 'Your report was resolved',
@@ -130,14 +143,32 @@ export class NotificationsService {
     if (p.isRoomRequest === true) {
       data.isRoomRequest = 'true';
     }
+    if (p.roomRequestAccepted === true) {
+      data.roomRequestAccepted = 'true';
+    }
     return data;
   }
 
-  async list(userId: string, cursor?: string): Promise<CursorPage<Notification>> {
+  async pushStatus(userId: string) {
+    const deviceCount = await this.deviceTokens.count({ where: { userId } });
+    return {
+      pushConfigured: Boolean(this.push.isReady),
+      deviceCount,
+    };
+  }
+
+  async list(
+    userId: string,
+    cursor?: string,
+    unreadOnly = false,
+  ): Promise<CursorPage<Notification>> {
     const decoded = decodeCursor(cursor);
     const qb = this.notifications
       .createQueryBuilder('n')
       .where('n.user_id = :userId', { userId });
+    if (unreadOnly) {
+      qb.andWhere('n.read_at IS NULL');
+    }
     if (decoded) {
       qb.andWhere(
         '(n.created_at < :createdAt OR (n.created_at = :createdAt AND n.id < :id))',
@@ -172,6 +203,7 @@ export class NotificationsService {
 
   async markRead(userId: string, id: string) {
     await this.notifications.update({ id, userId }, { readAt: new Date() });
+    await this.emitUnreadCount(userId);
     return { read: true };
   }
 
@@ -182,6 +214,40 @@ export class NotificationsService {
       .set({ readAt: new Date() })
       .where('user_id = :userId AND read_at IS NULL', { userId })
       .execute();
+    this.gateway.emitUnreadCount?.(userId, 0);
     return { read: true };
+  }
+
+  /**
+   * Clears unread notifications when the member opens or resolves the
+   * underlying thread, room, or request directly without tapping the bell list.
+   */
+  async markReadByPayload(
+    userId: string,
+    type: NotificationType,
+    key: 'conversationId' | 'requestId' | 'roomId' | 'postId',
+    value: string,
+  ): Promise<void> {
+    if (!value) return;
+    await this.notifications
+      .createQueryBuilder()
+      .update()
+      .set({ readAt: new Date() })
+      .where('user_id = :userId AND type = :type AND read_at IS NULL', {
+        userId,
+        type,
+      })
+      .andWhere(`payload ->> '${key}' = :value`, { value })
+      .execute();
+    await this.emitUnreadCount(userId);
+  }
+
+  private async emitUnreadCount(userId: string): Promise<void> {
+    try {
+      const { count } = await this.unreadCount(userId);
+      this.gateway.emitUnreadCount?.(userId, count);
+    } catch {
+      // Best-effort sync; clients also reconcile via REST.
+    }
   }
 }

@@ -6,6 +6,7 @@ import '../../../core/formatting.dart';
 import '../../../core/theme.dart';
 import '../../../core/ui/shuk_back_button.dart';
 import '../../../core/ui/user_avatar.dart';
+import '../../notifications/notifications_controller.dart';
 import '../chat_controller.dart';
 import '../chat_repository.dart';
 import '../chat_thread.dart';
@@ -35,6 +36,12 @@ class _DmScreenState extends ConsumerState<DmScreen> {
     // Always resolve: the roster keys off the peer's id, which the route
     // cannot carry, and it is what turns a bare "Member" byline into a name.
     _resolvePeer();
+    Future.microtask(() {
+      if (!mounted) return;
+      ref
+          .read(notificationsProvider.notifier)
+          .markContextRead(conversationId: widget.conversationId);
+    });
   }
 
   Future<void> _resolvePeer() async {

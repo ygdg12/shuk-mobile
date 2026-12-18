@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../core/api_error.dart';
+import '../../../core/media_upload.dart';
 import '../../../core/theme.dart';
 import '../../../core/ui/shuk_back_button.dart';
 import '../posts_repository.dart';
@@ -80,7 +81,11 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
       if (!mounted) return;
       setState(() {
         _mediaBytes = bytes;
-        _mediaMime = _mimeFor(picked, isVideo: false);
+        _mediaMime = detectImageMime(
+          bytes,
+          declaredMime: picked.mimeType,
+          fileName: picked.name,
+        );
         _mediaType = 'image';
         _mediaName = picked.name;
         _type = 'text';

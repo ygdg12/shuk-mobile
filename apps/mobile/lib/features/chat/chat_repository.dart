@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api_client.dart';
 import '../../core/formatting.dart';
+import '../../core/media_upload.dart';
 
 final chatRepositoryProvider = Provider<ChatRepository>((ref) {
   return ChatRepository(ref.watch(dioProvider));
@@ -94,8 +95,33 @@ class ChatRepository {
     return asMapList(res.data);
   }
 
-  Future<Map<String, dynamic>> sendRoomMessage(String roomId, String text) async {
-    final res = await _dio.post('/rooms/$roomId/messages', data: {'text': text});
+  Future<String> uploadImage({
+    required List<int> bytes,
+    required String mimeType,
+  }) async {
+    final detected = detectImageMime(bytes, declaredMime: mimeType);
+    final res = await _dio.post(
+      '/media/upload-url',
+      data: {'mimeType': detected, 'sizeBytes': bytes.length, 'scope': 'chat'},
+    );
+    final presign = asMap(res.data) ?? const {};
+    await uploadMediaBytes(
+      uploadUrl: presign['uploadUrl'] as String,
+      bytes: bytes,
+      mimeType: detected,
+    );
+    return presign['publicUrl'] as String;
+  }
+
+  Future<Map<String, dynamic>> sendRoomMessage(
+    String roomId,
+    String text, {
+    String? imageUrl,
+  }) async {
+    final res = await _dio.post(
+      '/rooms/$roomId/messages',
+      data: {'text': text, 'imageUrl': ?imageUrl},
+    );
     return asMap(res.data) ?? const {};
   }
 
@@ -151,11 +177,12 @@ class ChatRepository {
 
   Future<Map<String, dynamic>> sendConversationMessage(
     String conversationId,
-    String text,
-  ) async {
+    String text, {
+    String? imageUrl,
+  }) async {
     final res = await _dio.post(
       '/dms/$conversationId/messages',
-      data: {'text': text},
+      data: {'text': text, 'imageUrl': ?imageUrl},
     );
     return asMap(res.data) ?? const {};
   }

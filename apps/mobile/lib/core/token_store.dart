@@ -36,6 +36,10 @@ class TokenStore {
   static Stream<void> get sessionExpired => _expired.stream;
   static void reportSessionExpired() => _expired.add(null);
 
+  /// Optional cleanup hook (e.g. detaching the FCM device token while the
+  /// bearer token is still valid) invoked right before logout wipes storage.
+  static Future<void> Function()? beforeLogout;
+
   static Future<RefreshOutcome>? _refreshing;
 
   /// Exchanges the refresh token for a fresh pair.

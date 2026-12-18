@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -6,6 +8,7 @@ import '../../../core/api_error.dart';
 import '../../../core/theme.dart';
 import '../../../core/ui/shuk_back_button.dart';
 import '../../../core/ui/states.dart';
+import '../../notifications/notifications_controller.dart';
 import '../chat_controller.dart';
 import '../chat_repository.dart';
 import '../chat_thread.dart';
@@ -52,6 +55,11 @@ class _RoomScreenState extends ConsumerState<RoomScreen> {
         return;
       }
       setState(() => _room = {...?_room, ...match.first});
+      unawaited(
+        ref
+            .read(notificationsProvider.notifier)
+            .markContextRead(roomId: widget.roomId),
+      );
 
       final members = await repo.roomMembers(widget.roomId);
       if (!mounted) return;

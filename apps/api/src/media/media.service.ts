@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Injectable,
+  Inject,
   Logger,
   OnModuleDestroy,
   OnModuleInit,
@@ -10,8 +11,9 @@ import { PostMedia } from '@shuk/shared';
 import { Queue, Worker, type ConnectionOptions } from 'bullmq';
 import { randomUUID } from 'crypto';
 import { Repository } from 'typeorm';
-import { isAllowedMime, verifyMagicBytes } from './mime.util';
-import { MinioStorage } from './minio.storage';
+import { verifyProxyUploadToken } from './media-upload-token.util';
+import { isAllowedMime, normalizeMime, verifyMagicBytes } from './mime.util';
+import { ObjectStorage } from './storage.interface';
 
 @Injectable()
 export class MediaService implements OnModuleInit, OnModuleDestroy {
@@ -20,7 +22,7 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
   private worker?: Worker;
 
   constructor(
-    private storage: MinioStorage,
+    @Inject(ObjectStorage) private storage: ObjectStorage,
     @InjectRepository(PostMedia) private media: Repository<PostMedia>,
   ) {}
 
@@ -61,8 +63,10 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
   }
 
   async onModuleInit() {
-    await this.storage.ensureBucket().catch(() => {
-      this.logger.warn('MinIO unavailable; media uploads disabled until storage is up');
+    await this.storage.ensureBucket().catch((err) => {
+      this.logger.warn(
+        `Media storage unavailable until configured (${err instanceof Error ? err.message : String(err)})`,
+      );
     });
 
     const connection = this.redisConnection();
@@ -102,16 +106,60 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
     await this.queue?.close().catch(() => undefined);
   }
 
-  async requestUpload(mimeType: string, sizeBytes: number) {
+  publicUrlForKey(key: string, mimeType?: string): string {
+    return this.storage.publicUrlForKey(key, mimeType);
+  }
+
+  verifyProxyToken(token: string) {
+    if (!token || typeof token !== 'string') {
+      throw new BadRequestException('Missing upload token');
+    }
+    try {
+      return verifyProxyUploadToken(token);
+    } catch {
+      throw new BadRequestException('Invalid or expired upload token');
+    }
+  }
+
+  async storeProxiedUpload(
+    key: string,
+    mimeType: string,
+    body: Buffer,
+    expectedSize: number,
+  ) {
+    if (!key.startsWith('quarantine/') && !key.startsWith('chat/')) {
+      throw new BadRequestException('Invalid upload key');
+    }
+    const normalized = normalizeMime(mimeType);
+    if (!isAllowedMime(normalized)) {
+      throw new BadRequestException('MIME type not allowed');
+    }
+    const maxMb = Number(process.env.MEDIA_MAX_MB ?? 25);
+    if (body.length !== expectedSize || body.length > maxMb * 1024 * 1024) {
+      throw new BadRequestException('Upload size does not match the request');
+    }
+    if (!verifyMagicBytes(normalized, body)) {
+      throw new BadRequestException('That file does not look like a valid upload');
+    }
+    await this.storage.putObject(key, normalized, body);
+  }
+
+  async requestUpload(
+    mimeType: string,
+    sizeBytes: number,
+    scope: 'post' | 'chat' = 'post',
+  ) {
     const maxMb = Number(process.env.MEDIA_MAX_MB ?? 25);
     if (sizeBytes > maxMb * 1024 * 1024) {
       throw new BadRequestException('File too large');
     }
-    if (!isAllowedMime(mimeType)) {
+    const normalized = normalizeMime(mimeType);
+    if (!isAllowedMime(normalized)) {
       throw new BadRequestException('MIME type not allowed');
     }
-    const key = `quarantine/${randomUUID()}`;
-    return this.storage.presignPut(key, mimeType);
+    const prefix = scope === 'chat' ? 'chat' : 'quarantine';
+    const key = `${prefix}/${randomUUID()}`;
+    return this.storage.presignPut(key, normalized, undefined, sizeBytes);
   }
 
   /**
@@ -128,18 +176,19 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
     if (sizeBytes > maxMb * 1024 * 1024) {
       throw new BadRequestException('File too large');
     }
-    if (!mimeType.startsWith('image/') || !isAllowedMime(mimeType)) {
+    const normalized = normalizeMime(mimeType);
+    if (!normalized.startsWith('image/') || !isAllowedMime(normalized)) {
       throw new BadRequestException('That file type is not allowed for images');
     }
     const key = `quarantine/${kind}/${randomUUID()}`;
-    return this.storage.presignPut(key, mimeType);
+    return this.storage.presignPut(key, normalized, undefined, sizeBytes);
   }
 
   /**
    * Validates an uploaded image and promotes it out of quarantine, returning
-   * the public URL to store on the member's profile. The bytes are checked
-   * server-side because the client owns the presigned PUT and could have sent
-   * anything with the claimed content type.
+   * the public URL to store on the member's profile. Direct presigned PUTs
+   * are re-read server-side; proxy uploads (`requiresReverify === false`) were
+   * already verified on receipt before writing to object storage.
    */
   private async finalizeImage(
     kind: 'avatars' | 'banners',
@@ -149,22 +198,28 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
     if (!key.startsWith(`quarantine/${kind}/`)) {
       throw new BadRequestException('Invalid upload key');
     }
-    if (!mimeType.startsWith('image/') || !isAllowedMime(mimeType)) {
+    const normalized = normalizeMime(mimeType);
+    if (!normalized.startsWith('image/') || !isAllowedMime(normalized)) {
       throw new BadRequestException('That file type is not allowed for images');
     }
-    let buf: Buffer;
+    if (this.storage.requiresReverify !== false) {
+      let buf: Buffer;
+      try {
+        buf = await this.storage.getObjectBuffer(key, normalized);
+      } catch {
+        throw new BadRequestException('Upload not found; please try again');
+      }
+      if (!verifyMagicBytes(normalized, buf)) {
+        await this.storage.deleteObject(key, normalized).catch(() => undefined);
+        throw new BadRequestException('That file does not look like a valid image');
+      }
+    }
     try {
-      buf = await this.storage.getObjectBuffer(key);
+      const publishedKey = await this.storage.moveToPublished(key, normalized);
+      return this.storage.publicUrlForKey(publishedKey, normalized);
     } catch {
       throw new BadRequestException('Upload not found; please try again');
     }
-    if (!verifyMagicBytes(mimeType, buf)) {
-      await this.storage.deleteObject(key).catch(() => undefined);
-      throw new BadRequestException('That file does not look like a valid image');
-    }
-    const publishedKey = await this.storage.moveToPublished(key);
-    const base = process.env.S3_PUBLIC_URL ?? '';
-    return `${base}/${publishedKey}`;
   }
 
   requestAvatarUpload(mimeType: string, sizeBytes: number) {
@@ -184,11 +239,12 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
   }
 
   async attachToPost(postId: string, key: string, mimeType: string, sortOrder = 0) {
+    const normalized = normalizeMime(mimeType);
     const entity = await this.media.save(
       this.media.create({
         postId,
         key,
-        mimeType,
+        mimeType: normalized,
         sortOrder,
         status: 'quarantine',
       }),
@@ -217,16 +273,20 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
     const row = await this.media.findOne({ where: { id: mediaId } });
     if (!row || row.status !== 'quarantine') return;
 
-    const buf = await this.storage.getObjectBuffer(row.key);
-    if (!verifyMagicBytes(row.mimeType, buf)) {
-      await this.storage.deleteObject(row.key);
-      row.status = 'rejected';
-      await this.media.save(row);
-      return;
+    const normalized = normalizeMime(row.mimeType);
+    if (this.storage.requiresReverify !== false) {
+      const buf = await this.storage.getObjectBuffer(row.key, normalized);
+      if (!verifyMagicBytes(normalized, buf)) {
+        await this.storage.deleteObject(row.key, normalized);
+        row.status = 'rejected';
+        await this.media.save(row);
+        return;
+      }
     }
 
-    const publishedKey = await this.storage.moveToPublished(row.key);
+    const publishedKey = await this.storage.moveToPublished(row.key, normalized);
     row.key = publishedKey;
+    row.mimeType = normalized;
     row.status = 'published';
     await this.media.save(row);
   }
@@ -236,11 +296,10 @@ export class MediaService implements OnModuleInit, OnModuleDestroy {
       where: { postId, status: 'published' },
       order: { sortOrder: 'ASC' },
     });
-    const base = process.env.S3_PUBLIC_URL ?? '';
     return rows.map((m) => ({
       id: m.id,
       mimeType: m.mimeType,
-      url: `${base}/${m.key}`,
+      url: this.storage.publicUrlForKey(m.key, m.mimeType),
     }));
   }
 }

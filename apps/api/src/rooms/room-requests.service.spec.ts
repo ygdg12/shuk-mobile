@@ -220,8 +220,9 @@ describe('RoomRequestsService', () => {
   describe('accept', () => {
     it('creates the room the moment the invitee accepts', async () => {
       const fixture = service();
-      const { instance, requests, rooms, gateway } = fixture;
+      const { instance, requests, rooms, users, gateway, notifications } = fixture;
       requests.findOne.mockResolvedValue(pendingRequest() as never);
+      users.findOne.mockResolvedValue({ id: 'user-2', username: 'ada' } as never);
       rooms.createApprovedRoom.mockResolvedValue({
         roomId: 'room-9',
         name: 'Late Night Gaming',
@@ -243,6 +244,16 @@ describe('RoomRequestsService', () => {
         }),
       );
       expect(room).toEqual(expect.objectContaining({ roomId: 'room-9' }));
+      expect(notifications.create).toHaveBeenCalledWith(
+        'user-1',
+        NotificationType.ROOM_INVITE,
+        expect.objectContaining({
+          requestId: 'req-1',
+          roomId: 'room-9',
+          actorUsername: 'ada',
+          roomRequestAccepted: true,
+        }),
+      );
       expect(gateway.emitToUser).toHaveBeenCalledWith(
         'user-1',
         'room_request',

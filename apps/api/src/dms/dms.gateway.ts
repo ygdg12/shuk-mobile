@@ -12,6 +12,17 @@ import {
 import { Server, Socket } from 'socket.io';
 import { DmsService } from './dms.service';
 
+const allowedImageUrl = (raw?: string): string | null => {
+  const value = raw?.trim();
+  if (!value || value.length > 2048) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'http:' || url.protocol === 'https:' ? value : null;
+  } catch {
+    return null;
+  }
+};
+
 @WebSocketGateway({ namespace: '/dms', cors: { origin: '*' } })
 @Injectable()
 export class DmsGateway implements OnGatewayConnection, OnGatewayDisconnect {
@@ -76,13 +87,22 @@ export class DmsGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @SubscribeMessage('message')
   async sendMessage(
     @ConnectedSocket() client: Socket,
-    @MessageBody() body: { conversationId?: string; text?: string },
+    @MessageBody()
+    body: { conversationId?: string; text?: string; imageUrl?: string },
   ) {
     const userId = client.data.userId as string | undefined;
-    if (!userId || !body?.conversationId || !body.text?.trim()) return { ok: false };
-    const text = body.text.trim();
+    const text = body?.text?.trim() ?? '';
+    const imageUrl = allowedImageUrl(body?.imageUrl);
+    if (!userId || !body?.conversationId || (!text && !imageUrl)) {
+      return { ok: false };
+    }
     try {
-      const saved = await this.dms.sendMessage(userId, body.conversationId, text);
+      const saved = await this.dms.sendMessage(
+        userId,
+        body.conversationId,
+        text,
+        imageUrl,
+      );
       this.server.to(body.conversationId).emit('message', saved);
       return { ok: true, ...saved };
     } catch {

@@ -211,23 +211,42 @@ export class RoomsService implements OnModuleInit {
     room.status = RoomStatus.ACTIVE;
     await this.rooms.save(room);
     await this.touch(room.id);
+    void this.notifications.markReadByPayload?.(
+      userId,
+      NotificationType.ROOM_INVITE,
+      'roomId',
+      room.id,
+    );
 
     return { roomId: room.id, name: room.name, status: room.status };
   }
 
-  async sendMessage(userId: string, roomId: string, text: string) {
+  async sendMessage(
+    userId: string,
+    roomId: string,
+    text: string,
+    imageUrl?: string | null,
+  ) {
     await this.assertParticipant(userId, roomId);
     const msg = await this.messages.save(
       this.messages.create({
         roomId,
         senderId: userId,
         ciphertext: encryptText(text),
+        imageUrl: imageUrl ?? null,
       }),
     );
     await this.touch(roomId);
     // `body` matters: this is also the REST fallback a client uses when the
     // socket is down, and without it the sender would lose their own text.
-    return { id: msg.id, roomId, senderId: userId, body: text, createdAt: msg.createdAt };
+    return {
+      id: msg.id,
+      roomId,
+      senderId: userId,
+      body: text,
+      imageUrl: msg.imageUrl ?? null,
+      createdAt: msg.createdAt,
+    };
   }
 
   async listMessages(
@@ -258,6 +277,7 @@ export class RoomsService implements OnModuleInit {
       roomId: m.roomId,
       senderId: m.senderId,
       body: decryptText(m.ciphertext),
+      imageUrl: m.imageUrl ?? null,
       createdAt: m.createdAt,
     }));
   }
@@ -272,6 +292,12 @@ export class RoomsService implements OnModuleInit {
     }
     participant.lastReadAt = new Date();
     await this.participants.save(participant);
+    void this.notifications.markReadByPayload?.(
+      userId,
+      NotificationType.ROOM_INVITE,
+      'roomId',
+      roomId,
+    );
     return { read: true };
   }
 

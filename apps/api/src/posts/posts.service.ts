@@ -284,8 +284,6 @@ export class PostsService {
     }
     const savedIds = new Set(savedRows.map((s) => s.postId));
     const voteByPost = new Map(voteRows.map((v) => [v.targetId, v.value]));
-    const base = process.env.S3_PUBLIC_URL ?? '';
-
     return posts.map((post) => {
       const author = authorById.get(post.authorId);
       const community = communityById.get(post.communityId);
@@ -309,7 +307,13 @@ export class PostsService {
           : null,
         linkUrl: post.linkUrl,
         media: cover
-          ? [{ id: cover.id, mimeType: cover.mimeType, url: `${base}/${cover.key}` }]
+          ? [
+              {
+                id: cover.id,
+                mimeType: cover.mimeType,
+                url: this.mediaService.publicUrlForKey(cover.key, cover.mimeType),
+              },
+            ]
           : [],
         ...(userId
           ? {

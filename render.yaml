@@ -73,6 +73,20 @@ services:
         value: "mock"
       - key: RANKING_TIME_DECAY_ENABLED
         value: "false"
+      # Firebase Cloud Messaging (push notifications).
+      # firebase-service-account.json is gitignored, so set FIREBASE_SERVICE_ACCOUNT
+      # (single-line or base64 service-account JSON) or FIREBASE_PROJECT_ID +
+      # FIREBASE_CLIENT_EMAIL + FIREBASE_PRIVATE_KEY in the Render dashboard.
+      - key: FCM_ENABLED
+        value: "true"
+      - key: FIREBASE_SERVICE_ACCOUNT
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
 
 databases:
   # Render's free Postgres is deleted after 30 days. Point DATABASE_URL at a

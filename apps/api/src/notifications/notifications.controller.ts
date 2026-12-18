@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -34,8 +35,12 @@ export class NotificationsController {
   @Get()
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
-  list(@CurrentUser() user: { sub: string }, @Query('cursor') cursor?: string) {
-    return this.notifications.list(user.sub, cursor);
+  list(
+    @CurrentUser() user: { sub: string },
+    @Query('cursor') cursor?: string,
+    @Query('unreadOnly') unreadOnly?: string,
+  ) {
+    return this.notifications.list(user.sub, cursor, unreadOnly === 'true');
   }
 
   @Get('unread-count')
@@ -45,17 +50,24 @@ export class NotificationsController {
     return this.notifications.unreadCount(user.sub);
   }
 
+  @Get('push-status')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  pushStatus(@CurrentUser() user: { sub: string }) {
+    return this.notifications.pushStatus(user.sub);
+  }
+
   @Get(':id')
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
-  get(@CurrentUser() user: { sub: string }, @Param('id') id: string) {
+  get(@CurrentUser() user: { sub: string }, @Param('id', ParseUUIDPipe) id: string) {
     return this.notifications.get(user.sub, id);
   }
 
   @Patch(':id/read')
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
-  markRead(@CurrentUser() user: { sub: string }, @Param('id') id: string) {
+  markRead(@CurrentUser() user: { sub: string }, @Param('id', ParseUUIDPipe) id: string) {
     return this.notifications.markRead(user.sub, id);
   }
 

@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../core/api_error.dart';
+import '../../../core/media_upload.dart';
 import '../../../core/theme.dart';
 import '../../../core/ui/shuk_back_button.dart';
 import '../../../core/ui/states.dart';
@@ -86,16 +87,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     }
   }
 
-  String _mimeFor(XFile file) {
-    final mime = file.mimeType;
-    if (mime != null && mime.startsWith('image/')) return mime;
-    final name = file.name.toLowerCase();
-    if (name.endsWith('.png')) return 'image/png';
-    if (name.endsWith('.gif')) return 'image/gif';
-    if (name.endsWith('.webp')) return 'image/webp';
-    return 'image/jpeg';
-  }
-
   Future<void> _pickPhoto() async {
     final messenger = ScaffoldMessenger.of(context);
     final XFile? picked;
@@ -118,7 +109,11 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     if (!mounted) return;
     setState(() {
       _pickedBytes = bytes;
-      _pickedMime = _mimeFor(chosen);
+      _pickedMime = detectImageMime(
+        bytes,
+        declaredMime: chosen.mimeType,
+        fileName: chosen.name,
+      );
     });
   }
 
@@ -143,7 +138,11 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     if (!mounted) return;
     setState(() {
       _pickedBannerBytes = bytes;
-      _pickedBannerMime = _mimeFor(chosen);
+      _pickedBannerMime = detectImageMime(
+        bytes,
+        declaredMime: chosen.mimeType,
+        fileName: chosen.name,
+      );
     });
   }
 

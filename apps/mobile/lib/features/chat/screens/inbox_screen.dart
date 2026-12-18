@@ -114,6 +114,9 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     try {
       final room = await ref.read(chatRepositoryProvider).acceptRoomRequest(id);
       if (!mounted) return;
+      unawaited(
+        ref.read(notificationsProvider.notifier).markContextRead(requestId: id),
+      );
       await _load();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -164,6 +167,10 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     setState(() => _busyRequestId = id);
     try {
       await ref.read(chatRepositoryProvider).declineRoomRequest(id);
+      if (!mounted) return;
+      unawaited(
+        ref.read(notificationsProvider.notifier).markContextRead(requestId: id),
+      );
       await _load();
     } catch (e) {
       if (mounted) {
