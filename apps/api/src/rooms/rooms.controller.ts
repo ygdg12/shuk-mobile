@@ -4,6 +4,7 @@ import {
   Controller,
   Delete,
   Get,
+  Optional,
   Param,
   Post,
   Query,
@@ -22,6 +23,8 @@ import {
 } from 'class-validator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
+import { normalizeChatImageUrl } from '../common/utils/chat-image-url.util';
+import { RoomsGateway } from './rooms.gateway';
 import { RoomsService } from './rooms.service';
 
 class InviteUserDto {
@@ -60,7 +63,10 @@ export class ListMessagesDto {
 @ApiTags('rooms')
 @Controller('rooms')
 export class RoomsController {
-  constructor(private rooms: RoomsService) {}
+  constructor(
+    private rooms: RoomsService,
+    @Optional() private gateway?: RoomsGateway,
+  ) {}
 
   @Get()
   @ApiBearerAuth()
@@ -108,17 +114,23 @@ export class RoomsController {
   @Post(':id/messages')
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
-  send(
+  async send(
     @CurrentUser() user: { sub: string },
     @Param('id') id: string,
     @Body() dto: SendMessageDto,
   ) {
     const text = dto.text?.trim() ?? '';
-    const imageUrl = dto.imageUrl?.trim();
+    const rawImage = dto.imageUrl?.trim() ?? '';
+    const imageUrl = rawImage ? normalizeChatImageUrl(rawImage) : null;
+    if (rawImage && !imageUrl) {
+      throw new BadRequestException('Invalid image URL');
+    }
     if (!text && !imageUrl) {
       throw new BadRequestException('A message needs text or an image');
     }
-    return this.rooms.sendMessage(user.sub, id, text, imageUrl);
+    const saved = await this.rooms.sendMessage(user.sub, id, text, imageUrl);
+    void this.gateway?.emitMessage(saved);
+    return saved;
   }
 
   @Post(':id/read')

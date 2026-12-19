@@ -66,7 +66,8 @@ class ChatThreadView extends ConsumerStatefulWidget {
   ConsumerState<ChatThreadView> createState() => _ChatThreadViewState();
 }
 
-class _ChatThreadViewState extends ConsumerState<ChatThreadView> {
+class _ChatThreadViewState extends ConsumerState<ChatThreadView>
+    with WidgetsBindingObserver {
   final TextEditingController _input = TextEditingController();
   final FocusNode _inputFocus = FocusNode();
   Uint8List? _pendingImage;
@@ -83,6 +84,7 @@ class _ChatThreadViewState extends ConsumerState<ChatThreadView> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _scroll.addListener(_onScroll);
     _inputFocus.addListener(() {
       if (_inputFocus.hasFocus && _showEmojiTray && mounted) {
@@ -92,7 +94,15 @@ class _ChatThreadViewState extends ConsumerState<ChatThreadView> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      unawaited(ref.read(chatProvider(widget.target).notifier).catchUp());
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _input.dispose();
     _inputFocus.dispose();
     _scroll.dispose();
@@ -433,6 +443,8 @@ class _ChatThreadViewState extends ConsumerState<ChatThreadView> {
           return _Bubble(
             message: message,
             mine: mine,
+            groupStart: groupStart,
+            groupEnd: groupEnd,
             showName: groupStart && !mine,
             showCaption: groupEnd,
             name: sender,
@@ -838,6 +850,13 @@ class _PulsingDotState extends State<_PulsingDot>
   }
 }
 
+bool _isPureShortEmoji(String raw) {
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty || trimmed.characters.length > 3) return false;
+  if (RegExp(r'[A-Za-z0-9]').hasMatch(trimmed)) return false;
+  return trimmed.runes.any((r) => r >= 0x2600);
+}
+
 class _Bubble extends StatelessWidget {
   const _Bubble({
     required this.message,
@@ -845,6 +864,8 @@ class _Bubble extends StatelessWidget {
     required this.showName,
     required this.showCaption,
     required this.onLongPress,
+    this.groupStart = true,
+    this.groupEnd = true,
     this.name,
     this.onNameTap,
     this.onImageTap,
@@ -852,6 +873,8 @@ class _Bubble extends StatelessWidget {
 
   final ChatMessage message;
   final bool mine;
+  final bool groupStart;
+  final bool groupEnd;
   final bool showName;
   final bool showCaption;
   final VoidCallback onLongPress;
@@ -864,10 +887,24 @@ class _Bubble extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final maxBubbleWidth = (screenWidth * 0.74).clamp(180.0, 360.0);
+    final mediaWidth = (screenWidth * 0.66).clamp(170.0, 260.0);
     final children = <Widget>[];
     final imageUrl = message.imageUrl;
     final hasImage = imageUrl != null && imageUrl.isNotEmpty;
     final hasText = message.body.trim().isNotEmpty;
+    final emojiOnly = !hasImage && _isPureShortEmoji(message.body);
+
+    const outerRadius = Radius.circular(18);
+    const innerRadius = Radius.circular(6);
+    const tailRadius = Radius.circular(5);
+    final bubbleRadius = BorderRadius.only(
+      topLeft: mine ? outerRadius : (groupStart ? outerRadius : innerRadius),
+      bottomLeft: mine ? outerRadius : (groupEnd ? tailRadius : innerRadius),
+      topRight: mine ? (groupStart ? outerRadius : innerRadius) : outerRadius,
+      bottomRight: mine ? (groupEnd ? tailRadius : innerRadius) : outerRadius,
+    );
 
     if (showName) {
       final display = (name == null || name!.isEmpty) ? 'Member' : name!;
@@ -916,88 +953,73 @@ class _Bubble extends StatelessWidget {
       );
     }
 
+    final bubbleTextColor = mine ? scheme.onPrimary : scheme.onSurface;
+    final bubbleBackground = mine
+        ? scheme.primary
+        : (isDark ? scheme.surfaceContainerHigh : scheme.surface);
+
+    final content = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (hasImage)
+          _BubbleImage(
+            url: imageUrl,
+            width: mediaWidth,
+            mine: mine,
+            borderRadius: BorderRadius.circular(14),
+            onTap: onImageTap,
+          ),
+        if (hasText)
+          Padding(
+            padding: hasImage
+                ? const EdgeInsets.fromLTRB(10, 7, 10, 6)
+                : EdgeInsets.zero,
+            child: Text(
+              message.body,
+              style: TextStyle(
+                fontSize: emojiOnly ? 26 : 14.5,
+                height: emojiOnly ? 1.15 : 1.38,
+                fontWeight: emojiOnly ? FontWeight.w400 : FontWeight.w500,
+                color: bubbleTextColor,
+              ),
+            ),
+          ),
+        if (!hasImage && !hasText)
+          Text(
+            'Attachment unavailable',
+            style: TextStyle(
+              fontSize: 13,
+              fontStyle: FontStyle.italic,
+              color: bubbleTextColor.withValues(alpha: 0.75),
+            ),
+          ),
+      ],
+    );
+
     children.add(
       Container(
-        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
-        constraints: BoxConstraints(
-          maxWidth: MediaQuery.sizeOf(context).width * 0.78,
-        ),
+        padding: hasImage
+            ? const EdgeInsets.all(4)
+            : emojiOnly
+                ? const EdgeInsets.symmetric(horizontal: 12, vertical: 7)
+                : const EdgeInsets.symmetric(horizontal: 14, vertical: 9.5),
+        constraints: BoxConstraints(maxWidth: maxBubbleWidth),
         decoration: BoxDecoration(
-          color: mine ? scheme.primary : scheme.surface,
-          borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(18),
-            topRight: const Radius.circular(18),
-            bottomLeft: Radius.circular(mine ? 18 : 5),
-            bottomRight: Radius.circular(mine ? 5 : 18),
-          ),
+          color: bubbleBackground,
+          borderRadius: bubbleRadius,
           border: mine ? null : Border.all(color: scheme.outlineVariant),
           boxShadow: [
             BoxShadow(
               color: (mine ? scheme.primary : Colors.black).withValues(
-                alpha: mine ? 0.18 : (isDark ? 0.16 : 0.05),
+                alpha: mine ? 0.14 : (isDark ? 0.14 : 0.04),
               ),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
+              blurRadius: 6,
+              offset: const Offset(0, 2),
             ),
           ],
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (hasImage)
-              GestureDetector(
-                onTap: onImageTap,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(mine ? 13 : 12),
-                  child: Image.network(
-                    imageUrl,
-                    height: 200,
-                    fit: BoxFit.cover,
-                    loadingBuilder: (context, child, progress) {
-                      if (progress == null ||
-                          progress.expectedTotalBytes == null) {
-                        return child;
-                      }
-                      return SizedBox(
-                        height: 200,
-                        child: Center(
-                          child: CircularProgressIndicator(
-                            value: progress.cumulativeBytesLoaded /
-                                progress.expectedTotalBytes!,
-                            strokeWidth: 2,
-                          ),
-                        ),
-                      );
-                    },
-                    errorBuilder: (_, _, _) => Container(
-                      height: 120,
-                      alignment: Alignment.center,
-                      child: Icon(
-                        Icons.broken_image_outlined,
-                        color: mine
-                            ? Colors.white70
-                            : scheme.onSurface.withValues(alpha: 0.5),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            if (hasText)
-              Padding(
-                padding: EdgeInsets.only(top: hasImage ? 10 : 0),
-                child: Text(
-                  message.body,
-                  style: TextStyle(
-                    fontSize: 14.5,
-                    height: 1.4,
-                    fontWeight: FontWeight.w500,
-                    color: mine ? Colors.white : scheme.onSurface,
-                  ),
-                ),
-              ),
-          ],
-        ),
+        child: hasImage ? SizedBox(width: mediaWidth, child: content) : content,
       ),
     );
 
@@ -1007,13 +1029,13 @@ class _Bubble extends StatelessWidget {
           padding: EdgeInsets.only(
             left: mine ? 0 : 4,
             right: mine ? 4 : 0,
-            top: 3,
+            top: 4,
           ),
           child: Text(
             _caption(),
-            style:       TextStyle(
+            style: TextStyle(
               fontSize: 11,
-              color: ShukColors.inkFaint,
+              color: scheme.onSurface.withValues(alpha: 0.52),
               fontWeight: FontWeight.w500,
             ),
           ),
@@ -1024,7 +1046,7 @@ class _Bubble extends StatelessWidget {
     return GestureDetector(
       onLongPress: onLongPress,
       child: Padding(
-        padding: const EdgeInsets.only(bottom: 10),
+        padding: EdgeInsets.only(bottom: groupEnd ? 12 : 4),
         child: Column(
           crossAxisAlignment:
               mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
@@ -1039,5 +1061,123 @@ class _Bubble extends StatelessWidget {
     if (!mine) return time;
     final receipt = message.isRead ? 'Read' : 'Sent';
     return time.isEmpty ? receipt : '$receipt · $time';
+  }
+}
+
+class _BubbleImage extends StatefulWidget {
+  const _BubbleImage({
+    required this.url,
+    required this.width,
+    required this.mine,
+    required this.borderRadius,
+    this.onTap,
+  });
+
+  final String url;
+  final double width;
+  final bool mine;
+  final BorderRadius borderRadius;
+  final VoidCallback? onTap;
+
+  @override
+  State<_BubbleImage> createState() => _BubbleImageState();
+}
+
+class _BubbleImageState extends State<_BubbleImage> {
+  int _attempt = 0;
+
+  Future<void> _retry() async {
+    await NetworkImage(widget.url).evict();
+    if (!mounted) return;
+    setState(() => _attempt++);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final placeholderBg = widget.mine
+        ? scheme.onPrimary.withValues(alpha: 0.14)
+        : scheme.surfaceContainerHighest.withValues(alpha: 0.65);
+    final indicatorColor = widget.mine ? scheme.onPrimary : scheme.primary;
+    final failedFg =
+        widget.mine ? scheme.onPrimary.withValues(alpha: 0.85) : scheme.onSurface.withValues(alpha: 0.65);
+
+    return GestureDetector(
+      onTap: widget.onTap,
+      child: ClipRRect(
+        borderRadius: widget.borderRadius,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minWidth: widget.width,
+            maxWidth: widget.width,
+            minHeight: 130,
+            maxHeight: 270,
+          ),
+          child: Image.network(
+            widget.url,
+            key: ValueKey('${widget.url}#$_attempt'),
+            width: widget.width,
+            fit: BoxFit.cover,
+            frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+              if (wasSynchronouslyLoaded || frame != null) return child;
+              return Container(
+                width: widget.width,
+                height: 185,
+                color: placeholderBg,
+                alignment: Alignment.center,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: indicatorColor,
+                ),
+              );
+            },
+            loadingBuilder: (context, child, progress) {
+              if (progress == null) return child;
+              final ratio = progress.expectedTotalBytes != null &&
+                      progress.expectedTotalBytes! > 0
+                  ? progress.cumulativeBytesLoaded /
+                      progress.expectedTotalBytes!
+                  : null;
+              return Container(
+                width: widget.width,
+                height: 185,
+                color: placeholderBg,
+                alignment: Alignment.center,
+                child: CircularProgressIndicator(
+                  value: ratio,
+                  strokeWidth: 2,
+                  color: indicatorColor,
+                ),
+              );
+            },
+            errorBuilder: (_, _, _) => GestureDetector(
+              onTap: _retry,
+              child: Container(
+                width: widget.width,
+                height: 140,
+                color: placeholderBg,
+                padding: const EdgeInsets.all(12),
+                alignment: Alignment.center,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.broken_image_outlined, size: 28, color: failedFg),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Tap to retry image',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: failedFg,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

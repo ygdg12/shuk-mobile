@@ -310,6 +310,9 @@ class _CommunityDetailScreenState extends ConsumerState<CommunityDetailScreen> {
                   post: entry.$2,
                   showCommunity: false,
                   onTap: () => context.push('/posts/${entry.$2['id']}'),
+                  onComment: () => context.push(
+                    '/posts/${entry.$2['id']}?focus=comments',
+                  ),
                 ),
               ),
             ),

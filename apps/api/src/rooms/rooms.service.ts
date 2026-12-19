@@ -228,12 +228,13 @@ export class RoomsService implements OnModuleInit {
     imageUrl?: string | null,
   ) {
     await this.assertParticipant(userId, roomId);
+    const cleanImageUrl = imageUrl?.trim() || null;
     const msg = await this.messages.save(
       this.messages.create({
         roomId,
         senderId: userId,
         ciphertext: encryptText(text),
-        imageUrl: imageUrl ?? null,
+        imageUrl: cleanImageUrl,
       }),
     );
     await this.touch(roomId);
@@ -352,6 +353,13 @@ export class RoomsService implements OnModuleInit {
         ];
       })
       .sort((a, b) => b.lastActivityAt.getTime() - a.lastActivityAt.getTime());
+  }
+
+  async activeParticipantIds(roomId: string): Promise<string[]> {
+    const rows = await this.participants.find({
+      where: { roomId, leftAt: IsNull() },
+    });
+    return rows.map((p) => p.userId);
   }
 
   async listMembers(userId: string, roomId: string) {

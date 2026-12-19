@@ -152,8 +152,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/posts/:id',
         parentNavigatorKey: _rootNavigatorKey,
-        builder: (_, state) =>
-            PostDetailScreen(postId: state.pathParameters['id']!),
+        builder: (_, state) => PostDetailScreen(
+          postId: state.pathParameters['id']!,
+          focusComments: state.uri.queryParameters['focus'] == 'comments',
+        ),
       ),
       GoRoute(
         // Anyone's profile, opened by tapping their name. Public read, so it

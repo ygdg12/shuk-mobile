@@ -30,6 +30,8 @@ enum RealtimeStatus { idle, connecting, connected }
 class RealtimeClient {
   final _roomEvents = StreamController<Map<String, dynamic>>.broadcast();
   final _dmEvents = StreamController<Map<String, dynamic>>.broadcast();
+  final _roomConnectEvents = StreamController<void>.broadcast();
+  final _dmConnectEvents = StreamController<void>.broadcast();
   final _dmReads = StreamController<Map<String, dynamic>>.broadcast();
   final _typingEvents = StreamController<Map<String, dynamic>>.broadcast();
   final _roomRequestEvents = StreamController<Map<String, dynamic>>.broadcast();
@@ -54,6 +56,16 @@ class RealtimeClient {
   RealtimeStatus get status => _status;
 
   bool get isLive => _status == RealtimeStatus.connected;
+
+  bool get isRoomsLive => _rooms?.connected ?? false;
+
+  bool get isDmsLive => _dms?.connected ?? false;
+
+  /// Fires whenever the `/rooms` namespace finishes (re)connecting.
+  Stream<void> get roomConnectEvents => _roomConnectEvents.stream;
+
+  /// Fires whenever the `/dms` namespace finishes (re)connecting.
+  Stream<void> get dmConnectEvents => _dmConnectEvents.stream;
 
   /// Anything the room namespace broadcast, keyed by `roomId`.
   Stream<Map<String, dynamic>> get roomEvents => _roomEvents.stream;
@@ -104,8 +116,9 @@ class RealtimeClient {
   }
 
   Future<Map<String, dynamic>> joinRoom(String roomId) async {
+    _joinedRooms.add(roomId);
     final ack = await _ack(_rooms, 'join', {'roomId': roomId});
-    if (ack['ok'] == true) _joinedRooms.add(roomId);
+    if (ack['error'] == 'forbidden') _joinedRooms.remove(roomId);
     return ack;
   }
 
@@ -127,8 +140,9 @@ class RealtimeClient {
   }
 
   Future<Map<String, dynamic>> joinConversation(String conversationId) async {
+    _joinedConversations.add(conversationId);
     final ack = await _ack(_dms, 'join', {'conversationId': conversationId});
-    if (ack['ok'] == true) _joinedConversations.add(conversationId);
+    if (ack['error'] == 'forbidden') _joinedConversations.remove(conversationId);
     return ack;
   }
 
@@ -170,6 +184,8 @@ class RealtimeClient {
     disconnect();
     _roomEvents.close();
     _dmEvents.close();
+    _roomConnectEvents.close();
+    _dmConnectEvents.close();
     _dmReads.close();
     _typingEvents.close();
     _roomRequestEvents.close();
@@ -269,6 +285,11 @@ class RealtimeClient {
         socket.emitWithAck('join', {key: id});
       }
       _updateStatus();
+      if (path == '/rooms') {
+        _roomConnectEvents.add(null);
+      } else if (path == '/dms') {
+        _dmConnectEvents.add(null);
+      }
     });
 
     socket.onConnectError((_) {

@@ -605,4 +605,19 @@ describe('RoomsService', () => {
       expect(manager.delete).toHaveBeenCalledTimes(4);
     });
   });
+
+  describe('room image delivery & activeParticipantIds', () => {
+    it('returns active participant IDs excluding members who left', async () => {
+      const fixture = service();
+      fixture.participants.find.mockResolvedValue([
+        member({ userId: 'user-1' }),
+        member({ userId: 'user-2' }),
+      ] as never);
+
+      await expect(fixture.instance.activeParticipantIds('room-1')).resolves.toEqual([
+        'user-1',
+        'user-2',
+      ]);
+    });
+  });
 });

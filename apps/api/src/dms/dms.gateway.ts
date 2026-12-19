@@ -10,18 +10,10 @@ import {
   WebSocketServer,
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
+import { normalizeChatImageUrl } from '../common/utils/chat-image-url.util';
 import { DmsService } from './dms.service';
 
-const allowedImageUrl = (raw?: string): string | null => {
-  const value = raw?.trim();
-  if (!value || value.length > 2048) return null;
-  try {
-    const url = new URL(value);
-    return url.protocol === 'http:' || url.protocol === 'https:' ? value : null;
-  } catch {
-    return null;
-  }
-};
+const userRoom = (userId: string) => `user:${userId}`;
 
 @WebSocketGateway({ namespace: '/dms', cors: { origin: '*' } })
 @Injectable()
@@ -45,6 +37,7 @@ export class DmsGateway implements OnGatewayConnection, OnGatewayDisconnect {
         secret: process.env.JWT_ACCESS_SECRET,
       }) as { sub: string };
       client.data.userId = payload.sub;
+      void client.join(userRoom(payload.sub));
     } catch {
       client.disconnect();
     }
@@ -84,6 +77,16 @@ export class DmsGateway implements OnGatewayConnection, OnGatewayDisconnect {
     return { ok: true };
   }
 
+  /** Broadcasts a saved DM message to the thread room and both participants. */
+  async emitMessage(saved: { conversationId: string; [key: string]: unknown }) {
+    if (!this.server) return;
+    const participantIds = await this.dms
+      .participantIds(saved.conversationId)
+      .catch(() => [] as string[]);
+    const targets = [...new Set([saved.conversationId, ...participantIds.map(userRoom)])];
+    this.server.to(targets).emit('message', saved);
+  }
+
   @SubscribeMessage('message')
   async sendMessage(
     @ConnectedSocket() client: Socket,
@@ -92,7 +95,7 @@ export class DmsGateway implements OnGatewayConnection, OnGatewayDisconnect {
   ) {
     const userId = client.data.userId as string | undefined;
     const text = body?.text?.trim() ?? '';
-    const imageUrl = allowedImageUrl(body?.imageUrl);
+    const imageUrl = normalizeChatImageUrl(body?.imageUrl);
     if (!userId || !body?.conversationId || (!text && !imageUrl)) {
       return { ok: false };
     }
@@ -103,7 +106,7 @@ export class DmsGateway implements OnGatewayConnection, OnGatewayDisconnect {
         text,
         imageUrl,
       );
-      this.server.to(body.conversationId).emit('message', saved);
+      await this.emitMessage(saved);
       return { ok: true, ...saved };
     } catch {
       return { ok: false, error: 'forbidden' };

@@ -327,6 +327,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             child: ShukPostCard(
               post: post,
               onTap: () => context.push('/posts/${post['id']}'),
+              onComment: () => context.push('/posts/${post['id']}?focus=comments'),
             ),
           );
         },

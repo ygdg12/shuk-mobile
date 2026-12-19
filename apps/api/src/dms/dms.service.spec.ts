@@ -408,4 +408,46 @@ describe('DmsService', () => {
       );
     });
   });
+
+  describe('sendMessage image delivery & participant lookup', () => {
+    it('returns imageUrl on image-only messages and pings with image snippet', async () => {
+      const fixture = service();
+      const { instance, notifications, manager } = fixture;
+      const convo = conversation();
+      readable(fixture, convo);
+      fixture.users.findOne.mockResolvedValue({ id: 'user-1', username: 'alice' } as never);
+
+      const saved = await instance.sendMessage(
+        'user-1',
+        'convo-1',
+        '',
+        'https://res.cloudinary.com/demo/image/upload/chat/img-1',
+      );
+
+      expect(saved.imageUrl).toBe('https://res.cloudinary.com/demo/image/upload/chat/img-1');
+      expect(manager.create).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          imageUrl: 'https://res.cloudinary.com/demo/image/upload/chat/img-1',
+        }),
+      );
+      expect(notifications.create).toHaveBeenCalledWith(
+        'user-2',
+        NotificationType.DM_MESSAGE,
+        expect.objectContaining({
+          actorUsername: 'alice',
+          snippet: 'Sent an image',
+        }),
+      );
+    });
+
+    it('returns both participant IDs for gateway broadcast fan-out', async () => {
+      const fixture = service();
+      fixture.conversations.findOne.mockResolvedValue(conversation() as never);
+      await expect(fixture.instance.participantIds('convo-1')).resolves.toEqual([
+        'user-1',
+        'user-2',
+      ]);
+    });
+  });
 });

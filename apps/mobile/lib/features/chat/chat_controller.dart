@@ -43,11 +43,15 @@ class ChatMessage {
   /// Reads either payload shape: rooms and DMs differ only in whether a
   /// `conversationId` and a `readAt` are present.
   factory ChatMessage.fromApi(Map<String, dynamic> json) {
+    final rawImage = json['imageUrl'] ?? json['image_url'];
+    final imageUrl = rawImage is String && rawImage.trim().isNotEmpty
+        ? rawImage.trim()
+        : null;
     return ChatMessage(
       id: json['id'] as String? ?? '',
       senderId: json['senderId'] as String? ?? '',
       body: json['body'] as String? ?? '',
-      imageUrl: json['imageUrl'] as String?,
+      imageUrl: imageUrl,
       readAt: json['readAt'] as String?,
       createdAt:
           DateTime.tryParse(json['createdAt'] as String? ?? '') ?? DateTime.now(),
@@ -63,12 +67,12 @@ class ChatMessage {
 
   bool get isRead => readAt != null;
 
-  ChatMessage copyWith({String? readAt}) => ChatMessage(
+  ChatMessage copyWith({String? readAt, String? imageUrl}) => ChatMessage(
         id: id,
         senderId: senderId,
         body: body,
         createdAt: createdAt,
-        imageUrl: imageUrl,
+        imageUrl: imageUrl ?? this.imageUrl,
         readAt: readAt ?? this.readAt,
       );
 }
@@ -171,6 +175,7 @@ class ChatController extends StateNotifier<ChatState> {
   StreamSubscription<Map<String, dynamic>>? _reads;
   StreamSubscription<Map<String, dynamic>>? _typing;
   StreamSubscription<RealtimeStatus>? _status;
+  StreamSubscription<void>? _namespaceConnect;
   Timer? _peerTypingTimer;
 
   bool _loadedOnce = false;
@@ -202,6 +207,17 @@ class ChatController extends StateNotifier<ChatState> {
         unawaited(_catchUp());
       }
     });
+    _namespaceConnect = (target.kind == ChatKind.room
+            ? realtime.roomConnectEvents
+            : realtime.dmConnectEvents)
+        .listen((_) {
+          if (!mounted) return;
+          if (_loadedOnce) {
+            unawaited(_catchUp());
+          } else {
+            unawaited(_join());
+          }
+        });
     unawaited(_join());
   }
 
@@ -271,14 +287,27 @@ class ChatController extends StateNotifier<ChatState> {
 
   void _merge(List<ChatMessage> incoming) {
     if (incoming.isEmpty) return;
-    final known = {for (final m in state.messages) m.id};
+    final incomingById = {for (final m in incoming) m.id: m};
+    final updated = [
+      for (final existing in state.messages)
+        if (incomingById[existing.id] case final fresh?)
+          existing.copyWith(
+            imageUrl: existing.imageUrl ?? fresh.imageUrl,
+            readAt: existing.readAt ?? fresh.readAt,
+          )
+        else
+          existing,
+    ];
+    final known = {for (final m in updated) m.id};
     final merged = [
-      ...state.messages,
+      ...updated,
       for (final m in incoming)
         if (!known.contains(m.id)) m,
     ]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
     state = state.copyWith(messages: merged);
   }
+
+  Future<void> catchUp() => _catchUp();
 
   Future<void> reload() => _load();
 
@@ -360,12 +389,16 @@ class ChatController extends StateNotifier<ChatState> {
     }
   }
 
-  Future<void> retrySend(String text) => send(text);
+  Future<void> retrySend(String text, {String? imageUrl}) =>
+      send(text, imageUrl: imageUrl);
 
   /// Called by the composer on every edit. Throttled, because a keystroke
   /// notice per key is both pointless and a fast way to get rate-limited.
   void notifyTyping() {
-    if (!realtime.isLive) return;
+    final socketLive = target.kind == ChatKind.room
+        ? (realtime.isLive || realtime.isRoomsLive)
+        : (realtime.isLive || realtime.isDmsLive);
+    if (!socketLive) return;
     final now = DateTime.now();
     if (_lastTypingSent != null &&
         now.difference(_lastTypingSent!) < const Duration(milliseconds: 1500)) {
@@ -382,7 +415,17 @@ class ChatController extends StateNotifier<ChatState> {
   void _onBroadcast(Map<String, dynamic> payload) {
     final key = target.kind == ChatKind.room ? 'roomId' : 'conversationId';
     if (payload[key] != target.id) return;
-    _add(ChatMessage.fromApi(payload));
+    final incoming = ChatMessage.fromApi(payload);
+    final added = _add(incoming);
+    if (added) {
+      unawaited(_markIncomingReadIfPeer(incoming.senderId));
+    }
+  }
+
+  Future<void> _markIncomingReadIfPeer(String senderId) async {
+    final me = await _me;
+    if (!mounted || me == null || senderId == me) return;
+    await _markRead();
   }
 
   void _onTyping(Map<String, dynamic> payload) {
@@ -414,16 +457,17 @@ class ChatController extends StateNotifier<ChatState> {
     ]);
   }
 
-  void _add(ChatMessage message) {
-    if (message.id.isEmpty) return;
-    if (state.messages.any((m) => m.id == message.id)) return;
+  bool _add(ChatMessage message) {
+    if (message.id.isEmpty) return false;
+    if (state.messages.any((m) => m.id == message.id)) return false;
     state = state.copyWith(messages: [...state.messages, message]);
+    return true;
   }
 
   Future<void> _markRead() async {
     try {
       if (target.kind == ChatKind.dm) {
-        if (realtime.isLive) {
+        if (realtime.isLive || realtime.isDmsLive) {
           await realtime.markConversationRead(target.id);
         } else {
           await repository.markConversationRead(target.id);
@@ -442,6 +486,7 @@ class ChatController extends StateNotifier<ChatState> {
     _reads?.cancel();
     _typing?.cancel();
     _status?.cancel();
+    _namespaceConnect?.cancel();
     _peerTypingTimer?.cancel();
     if (target.kind == ChatKind.room) {
       unawaited(realtime.leaveRoom(target.id));

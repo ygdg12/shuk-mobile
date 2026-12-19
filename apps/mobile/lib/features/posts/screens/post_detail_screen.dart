@@ -18,9 +18,14 @@ import '../../notifications/notifications_controller.dart';
 import '../posts_repository.dart';
 
 class PostDetailScreen extends ConsumerStatefulWidget {
-  const PostDetailScreen({super.key, required this.postId});
+  const PostDetailScreen({
+    super.key,
+    required this.postId,
+    this.focusComments = false,
+  });
 
   final String postId;
+  final bool focusComments;
 
   @override
   ConsumerState<PostDetailScreen> createState() => _PostDetailScreenState();
@@ -30,6 +35,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
   Map<String, dynamic>? _post;
   List<_CommentNode> _comments = [];
   final _commentCtrl = TextEditingController();
+  final _commentFocus = FocusNode();
   bool _loading = true;
   String? _error;
   bool _posting = false;
@@ -37,6 +43,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
   @override
   void dispose() {
     _commentCtrl.dispose();
+    _commentFocus.dispose();
     super.dispose();
   }
 
@@ -58,6 +65,12 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
         _comments = _buildCommentTree(asMapList(results[1]['data']));
         _error = null;
       });
+      if (widget.focusComments && mounted) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          _commentFocus.requestFocus();
+        });
+      }
       if (ref.read(sessionProvider).isRegistered) {
         unawaited(
           ref
@@ -264,6 +277,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
           ),
           _CommentComposer(
             controller: _commentCtrl,
+            focusNode: _commentFocus,
             posting: _posting,
             username: session.username,
             avatarUrl: session.avatarUrl,
@@ -609,6 +623,7 @@ class _PollCard extends StatelessWidget {
 class _CommentComposer extends StatelessWidget {
   const _CommentComposer({
     required this.controller,
+    required this.focusNode,
     required this.posting,
     required this.username,
     required this.avatarUrl,
@@ -616,6 +631,7 @@ class _CommentComposer extends StatelessWidget {
   });
 
   final TextEditingController controller;
+  final FocusNode focusNode;
   final bool posting;
   final String? username;
   final String? avatarUrl;
@@ -647,6 +663,7 @@ class _CommentComposer extends StatelessWidget {
               Expanded(
                 child: TextField(
                   controller: controller,
+                  focusNode: focusNode,
                   minLines: 1,
                   maxLines: 4,
                   textCapitalization: TextCapitalization.sentences,

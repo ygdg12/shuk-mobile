@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/auth/session.dart';
+import '../../features/auth/widgets/sign_in_sheet.dart';
+import '../../features/posts/votes_repository.dart';
+import '../api_error.dart';
 import '../formatting.dart';
 import '../theme.dart';
 import 'shuk_avatar.dart';
@@ -11,29 +16,86 @@ import 'shuk_avatar.dart';
 /// Middle: Post content / title & body preview
 /// Media: Image/video preview if attached
 /// Bottom: ❤️ Likes | 💬 Comments | ↗ Share | 🔖 Bookmark
-class ShukPostCard extends StatelessWidget {
+class ShukPostCard extends ConsumerStatefulWidget {
   const ShukPostCard({
     super.key,
     required this.post,
     required this.onTap,
+    required this.onComment,
     this.showCommunity = true,
   });
 
   final Map<String, dynamic> post;
   final VoidCallback onTap;
+  final VoidCallback onComment;
   final bool showCommunity;
 
   @override
+  ConsumerState<ShukPostCard> createState() => _ShukPostCardState();
+}
+
+class _ShukPostCardState extends ConsumerState<ShukPostCard> {
+  bool _voting = false;
+
+  Future<void> _toggleLike() async {
+    final postId = widget.post['id'] as String?;
+    if (postId == null || postId.isEmpty || _voting) return;
+    if (!requireRegistered(
+      context,
+      ref.read(sessionProvider),
+      action: 'like posts',
+    )) {
+      return;
+    }
+
+    final previous = asInt(widget.post['myVote']);
+    final next = previous == 1 ? 0 : 1;
+    final delta = previous == 1 ? -1 : 1 - previous;
+    setState(() {
+      _voting = true;
+      widget.post['myVote'] = next;
+      widget.post['voteScore'] = asInt(widget.post['voteScore']) + delta;
+    });
+
+    try {
+      final result = await ref
+          .read(votesRepositoryProvider)
+          .cast(postId: postId, value: 1);
+      if (!mounted) return;
+      if (result['value'] is int) {
+        setState(() => widget.post['myVote'] = result['value'] as int);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        widget.post['myVote'] = previous;
+        widget.post['voteScore'] = asInt(widget.post['voteScore']) - delta;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(describeError(e, fallback: 'Could not update like')),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _voting = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final post = widget.post;
     final title = (post['title'] as String? ?? '').trim();
     final body = (post['bodyPreview'] as String? ??
             post['body'] as String? ??
             '')
         .trim();
     final comments = asInt(post['commentCount']);
-    final rawLikes =
-        post['likeCount'] ?? post['upvoteCount'] ?? post['score'];
+    final rawLikes = post['voteScore'] ??
+        post['likeCount'] ??
+        post['upvoteCount'] ??
+        post['score'];
     final likes = rawLikes != null ? asInt(rawLikes) : 0;
+    final liked = asInt(post['myVote']) == 1;
     final type = post['type'] as String? ?? 'text';
     final time = relativeTime(post['createdAt'] as String?);
     final author = asMap(post['author']);
@@ -57,7 +119,7 @@ class ShukPostCard extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: onTap,
+        onTap: widget.onTap,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
           child: Column(
@@ -213,48 +275,72 @@ class ShukPostCard extends StatelessWidget {
               Row(
                 children: [
                   // Likes
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                            Icon(
-                        Icons.favorite_border_rounded,
-                        size: 19,
-                        color: ShukColors.inkMuted,
+                  InkWell(
+                    onTap: _voting ? () {} : _toggleLike,
+                    borderRadius: ShukRadius.pill,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 3,
                       ),
-                      const SizedBox(width: 5),
-                      Text(
-                        compactCount(likes),
-                        style:       TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: ShukColors.inkMuted,
-                        ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            liked
+                                ? Icons.favorite_rounded
+                                : Icons.favorite_border_rounded,
+                            size: 19,
+                            color: liked ? ShukColors.brand : ShukColors.inkMuted,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            compactCount(likes),
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: liked
+                                  ? ShukColors.brand
+                                  : ShukColors.inkMuted,
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
-                  const SizedBox(width: 20),
+                  const SizedBox(width: 12),
 
                   // Comments
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                            Icon(
-                        Icons.mode_comment_outlined,
-                        size: 17,
-                        color: ShukColors.inkMuted,
+                  InkWell(
+                    onTap: widget.onComment,
+                    borderRadius: ShukRadius.pill,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 3,
                       ),
-                      const SizedBox(width: 5),
-                      Text(
-                        compactCount(comments),
-                        style:       TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: ShukColors.inkMuted,
-                        ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.mode_comment_outlined,
+                            size: 17,
+                            color: ShukColors.inkMuted,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            compactCount(comments),
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: ShukColors.inkMuted,
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
-                  const SizedBox(width: 20),
+                  const SizedBox(width: 12),
 
                   // Share
                         Icon(

@@ -10,21 +10,11 @@ import {
   WebSocketServer,
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
+import { normalizeChatImageUrl } from '../common/utils/chat-image-url.util';
 import { RoomsService } from './rooms.service';
 
 /** Socket.IO room every one of a user's connections joins on handshake. */
 const userRoom = (userId: string) => `user:${userId}`;
-
-const allowedImageUrl = (raw?: string): string | null => {
-  const value = raw?.trim();
-  if (!value || value.length > 2048) return null;
-  try {
-    const url = new URL(value);
-    return url.protocol === 'http:' || url.protocol === 'https:' ? value : null;
-  } catch {
-    return null;
-  }
-};
 
 @WebSocketGateway({ namespace: '/rooms', cors: { origin: '*' } })
 @Injectable()
@@ -87,6 +77,16 @@ export class RoomsGateway implements OnGatewayConnection, OnGatewayDisconnect {
     return { ok: true, roomId: body.roomId };
   }
 
+  /** Broadcasts a saved room message to the room and its active participants. */
+  async emitMessage(saved: { roomId: string; [key: string]: unknown }) {
+    if (!this.server) return;
+    const memberIds = await this.roomsService
+      .activeParticipantIds(saved.roomId)
+      .catch(() => [] as string[]);
+    const targets = [...new Set([saved.roomId, ...memberIds.map(userRoom)])];
+    this.server.to(targets).emit('message', saved);
+  }
+
   @SubscribeMessage('message')
   async sendMessage(
     @ConnectedSocket() client: Socket,
@@ -94,7 +94,7 @@ export class RoomsGateway implements OnGatewayConnection, OnGatewayDisconnect {
   ) {
     const userId = client.data.userId as string | undefined;
     const text = body?.text?.trim() ?? '';
-    const imageUrl = allowedImageUrl(body?.imageUrl);
+    const imageUrl = normalizeChatImageUrl(body?.imageUrl);
     if (!userId || !body?.roomId || (!text && !imageUrl)) {
       return { ok: false };
     }
@@ -113,7 +113,7 @@ export class RoomsGateway implements OnGatewayConnection, OnGatewayDisconnect {
         imageUrl: saved.imageUrl,
         createdAt: saved.createdAt,
       };
-      this.server.to(body.roomId).emit('message', payload);
+      await this.emitMessage(payload);
       return { ok: true, ...payload };
     } catch {
       return { ok: false, error: 'forbidden' };

@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Get,
+  Optional,
   Param,
   Post,
   Query,
@@ -21,6 +22,8 @@ import {
 } from 'class-validator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
+import { normalizeChatImageUrl } from '../common/utils/chat-image-url.util';
+import { DmsGateway } from './dms.gateway';
 import { DmsService } from './dms.service';
 
 class StartDmDto {
@@ -61,7 +64,10 @@ export class ListMessagesDto {
 @UseGuards(JwtAuthGuard)
 @ApiBearerAuth()
 export class DmsController {
-  constructor(private dms: DmsService) {}
+  constructor(
+    private dms: DmsService,
+    @Optional() private gateway?: DmsGateway,
+  ) {}
 
   @Get()
   list(@CurrentUser() user: { sub: string }) {
@@ -83,17 +89,23 @@ export class DmsController {
   }
 
   @Post(':id/messages')
-  send(
+  async send(
     @CurrentUser() user: { sub: string },
     @Param('id') id: string,
     @Body() dto: SendDmDto,
   ) {
     const text = dto.text?.trim() ?? '';
-    const imageUrl = dto.imageUrl?.trim();
+    const rawImage = dto.imageUrl?.trim() ?? '';
+    const imageUrl = rawImage ? normalizeChatImageUrl(rawImage) : null;
+    if (rawImage && !imageUrl) {
+      throw new BadRequestException('Invalid image URL');
+    }
     if (!text && !imageUrl) {
       throw new BadRequestException('A message needs text or an image');
     }
-    return this.dms.sendMessage(user.sub, id, text, imageUrl);
+    const saved = await this.dms.sendMessage(user.sub, id, text, imageUrl);
+    void this.gateway?.emitMessage(saved);
+    return saved;
   }
 
   @Post(':id/read')

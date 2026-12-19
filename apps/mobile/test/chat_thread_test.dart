@@ -76,12 +76,22 @@ class _FakeChatRepository extends ChatRepository {
 class _FakeRealtime extends RealtimeClient {
   final StreamController<Map<String, dynamic>> typingCtl =
       StreamController<Map<String, dynamic>>.broadcast();
+  final StreamController<Map<String, dynamic>> dmCtl =
+      StreamController<Map<String, dynamic>>.broadcast();
+  final StreamController<void> dmConnectCtl = StreamController<void>.broadcast();
+  int markReadCalls = 0;
 
   @override
   bool get isLive => true;
 
   @override
   Stream<Map<String, dynamic>> get typingEvents => typingCtl.stream;
+
+  @override
+  Stream<Map<String, dynamic>> get dmEvents => dmCtl.stream;
+
+  @override
+  Stream<void> get dmConnectEvents => dmConnectCtl.stream;
 
   @override
   Future<Map<String, dynamic>> joinConversation(String id) async =>
@@ -91,8 +101,10 @@ class _FakeRealtime extends RealtimeClient {
   Future<void> leaveConversation(String id) async {}
 
   @override
-  Future<Map<String, dynamic>> markConversationRead(String id) async =>
-      {'ok': true};
+  Future<Map<String, dynamic>> markConversationRead(String id) async {
+    markReadCalls++;
+    return {'ok': true};
+  }
 }
 
 Map<String, dynamic> _row(int index) => {
@@ -216,7 +228,7 @@ void main() {
     // grows; keep walking towards the older end until they come on screen.
     // (How far the viewport lands from the boundary depends on bubble and
     // composer sizing, so this is a reachability check, not a fixed offset.)
-    for (var i = 0; i < 10 && find.text('Message 149').evaluate().isEmpty; i++) {
+    for (var i = 0; i < 10 && find.text('Message 148').evaluate().isEmpty; i++) {
       await tester.drag(find.byType(ListView), const Offset(0, 400));
       await tester.pump(const Duration(milliseconds: 40));
     }
@@ -310,5 +322,75 @@ void main() {
       detectImageMime([1, 2, 3], declaredMime: 'IMAGE/JPG'),
       'image/jpeg',
     );
+  });
+
+  testWidgets('short chat bubbles shrink-wrap content and receiver renders live image', (
+    tester,
+  ) async {
+    final repo = _FakeChatRepository();
+    final realtime = _FakeRealtime();
+    addTearDown(() {
+      realtime.typingCtl.close();
+      realtime.dmCtl.close();
+      realtime.dmConnectCtl.close();
+    });
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          chatRepositoryProvider.overrideWithValue(repo),
+          realtimeProvider.overrideWithValue(realtime),
+          currentUserIdProvider.overrideWith((ref) async => 'u1'),
+        ],
+        child: MaterialApp(
+          theme: buildTheme(),
+          home: Scaffold(
+            body: ChatThreadView(
+              target: target,
+              names: const {'u2': 'kooky_hamster_252'},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 20));
+
+    // Peer sends a short text and an image-only message via socket broadcast.
+    realtime.dmCtl.add({
+      'id': 'peer-msg-1',
+      'conversationId': 'c1',
+      'senderId': 'u2',
+      'body': 'lii',
+      'imageUrl': null,
+      'createdAt': DateTime(2026, 1, 2).toIso8601String(),
+    });
+    await tester.pump();
+
+    expect(find.text('lii'), findsOneWidget);
+    // Find the bubble container wrapping 'lii'; on an 800px test viewport it
+    // should hug the short text instead of stretching to 0.74 * 800 = 592px.
+    final bubbleFinder = find.ancestor(
+      of: find.text('lii'),
+      matching: find.byWidgetPredicate(
+        (w) => w is Container && w.decoration is BoxDecoration,
+      ),
+    );
+    final bubbleSize = tester.getSize(bubbleFinder.first);
+    expect(bubbleSize.width, lessThan(180));
+
+    realtime.dmCtl.add({
+      'id': 'peer-img-1',
+      'conversationId': 'c1',
+      'senderId': 'u2',
+      'body': '',
+      'imageUrl': 'https://res.cloudinary.com/demo/image/upload/chat/sample',
+      'createdAt': DateTime(2026, 1, 2, 0, 1).toIso8601String(),
+    });
+    await tester.pump();
+
+    expect(find.byType(Image), findsOneWidget);
+    final imageSize = tester.getSize(find.byType(Image));
+    expect(imageSize.width, greaterThanOrEqualTo(170));
+    expect(realtime.markReadCalls, greaterThanOrEqualTo(2));
   });
 }

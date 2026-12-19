@@ -121,13 +121,15 @@ export class DmsService {
     const convo = await this.conversations.findOne({ where: { id: conversationId } });
     if (!convo) throw new NotFoundException('Conversation not found');
 
+    const cleanImageUrl = imageUrl?.trim() || null;
+
     const msg = await this.dataSource.transaction(async (manager) => {
       const saved = await manager.save(
         manager.create(DmMessage, {
           conversationId,
           senderId: userId,
           ciphertext: encryptText(text),
-          imageUrl: imageUrl ?? null,
+          imageUrl: cleanImageUrl,
           readAt: null,
         }),
       );
@@ -198,6 +200,11 @@ export class DmsService {
       lastMessageAt: convo.lastMessageAt,
       createdAt: convo.createdAt,
     };
+  }
+
+  async participantIds(conversationId: string): Promise<string[]> {
+    const convo = await this.conversations.findOne({ where: { id: conversationId } });
+    return convo ? [convo.user1Id, convo.user2Id] : [];
   }
 
   private async assertParticipant(userId: string, conversationId: string) {
