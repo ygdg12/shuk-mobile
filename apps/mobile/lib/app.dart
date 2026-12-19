@@ -4,12 +4,15 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'core/app_lock.dart';
 import 'core/formatting.dart';
 import 'core/push_notifications.dart';
 import 'core/realtime_client.dart';
 import 'core/theme.dart';
+import 'core/ui/app_lock_screen.dart';
 import 'features/auth/session.dart';
 import 'features/notifications/notification_routes.dart';
+import 'features/notifications/notification_settings.dart';
 import 'features/notifications/notifications_controller.dart';
 import 'features/notifications/notifications_repository.dart';
 import 'router/app_router.dart';
@@ -64,9 +67,13 @@ class _ShukAppState extends ConsumerState<ShukApp>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed &&
+    if (state == AppLifecycleState.paused) {
+      ref.read(appLockProvider.notifier).onAppPaused();
+    } else if (state == AppLifecycleState.resumed &&
         ref.read(sessionProvider).isRegistered) {
-      unawaited(ref.read(pushNotificationsProvider).ensureRegistered());
+      if (ref.read(notificationSettingsProvider)) {
+        unawaited(ref.read(pushNotificationsProvider).ensureRegistered());
+      }
       unawaited(ref.read(notificationsProvider.notifier).refresh());
     }
   }
@@ -80,7 +87,11 @@ class _ShukAppState extends ConsumerState<ShukApp>
   }
 
   void _onRoomRequest(Map<String, dynamic> event) {
-    if (!mounted || !ref.read(sessionProvider).isRegistered) return;
+    if (!mounted ||
+        !ref.read(sessionProvider).isRegistered ||
+        !ref.read(notificationSettingsProvider)) {
+      return;
+    }
     final kind = event['event'] as String?;
     switch (kind) {
       case 'created':
@@ -194,7 +205,11 @@ class _ShukAppState extends ConsumerState<ShukApp>
   }
 
   void _onLiveAlert(Map<String, dynamic> event) {
-    if (!mounted || !ref.read(sessionProvider).isRegistered) return;
+    if (!mounted ||
+        !ref.read(sessionProvider).isRegistered ||
+        !ref.read(notificationSettingsProvider)) {
+      return;
+    }
     unawaited(ref.read(pushNotificationsProvider).showLiveNotification(event));
     final id = event['id'] as String?;
     final type = event['type'] as String? ?? '';
@@ -223,6 +238,7 @@ class _ShukAppState extends ConsumerState<ShukApp>
 
   void _showPush(RemoteMessage message) {
     unawaited(ref.read(notificationsProvider.notifier).refresh());
+    if (!ref.read(notificationSettingsProvider)) return;
     final id = message.data['notificationId'] as String?;
     if (id != null && !_markAlertSeen('notif:$id')) return;
     final requestId = message.data['requestId'] as String?;
@@ -277,6 +293,21 @@ class _ShukAppState extends ConsumerState<ShukApp>
       darkTheme: darkTheme,
       themeMode: palette.isDark ? ThemeMode.dark : themeMode,
       routerConfig: router,
+      builder: (context, child) {
+        final locked = ref.watch(appLockProvider.select((s) => s.isLocked));
+        return Stack(
+          children: [
+            ExcludeFocus(
+              excluding: locked,
+              child: IgnorePointer(
+                ignoring: locked,
+                child: child ?? const SizedBox.shrink(),
+              ),
+            ),
+            if (locked) const Positioned.fill(child: AppLockOverlay()),
+          ],
+        );
+      },
     );
   }
 }

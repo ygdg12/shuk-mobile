@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/api_error.dart';
+import '../../../core/auto_refresh.dart';
 import '../../../core/formatting.dart';
 import '../../../core/theme.dart';
 import '../../../core/ui/shuk_back_button.dart';
@@ -18,11 +19,13 @@ class CommunitiesScreen extends ConsumerStatefulWidget {
   ConsumerState<CommunitiesScreen> createState() => _CommunitiesScreenState();
 }
 
-class _CommunitiesScreenState extends ConsumerState<CommunitiesScreen> {
+class _CommunitiesScreenState extends ConsumerState<CommunitiesScreen>
+    with SilentRefreshMixin {
   List<Map<String, dynamic>> _items = [];
   String? _nextCursor;
   bool _loading = true;
   bool _loadingMore = false;
+  bool _hasLoadedMore = false;
   String? _error;
 
   @override
@@ -31,7 +34,34 @@ class _CommunitiesScreenState extends ConsumerState<CommunitiesScreen> {
     _load();
   }
 
+  @override
+  Future<void> silentRefresh() async {
+    if (_loading || _loadingMore) return;
+    try {
+      final page = await ref.read(communitiesRepositoryProvider).list();
+      if (!mounted) return;
+      final fresh = asMapList(page['data']);
+      final merged = mergeNewestPage(
+        _items,
+        fresh,
+        preserveTail: _hasLoadedMore,
+      );
+      final nextCursor =
+          _hasLoadedMore ? _nextCursor : page['nextCursor'] as String?;
+      if (!jsonDataEquals(_items, merged) ||
+          _nextCursor != nextCursor ||
+          _error != null) {
+        setState(() {
+          _items = merged;
+          _nextCursor = nextCursor;
+          _error = null;
+        });
+      }
+    } catch (_) {}
+  }
+
   Future<void> _load({String? cursor}) async {
+    if (cursor == null) _hasLoadedMore = false;
     setState(() {
       _loading = true;
       _error = null;
@@ -41,6 +71,7 @@ class _CommunitiesScreenState extends ConsumerState<CommunitiesScreen> {
           .read(communitiesRepositoryProvider)
           .list(cursor: cursor);
       if (!mounted) return;
+      _hasLoadedMore = true;
       setState(() {
         _items = cursor == null
             ? asMapList(page['data'])
@@ -66,6 +97,7 @@ class _CommunitiesScreenState extends ConsumerState<CommunitiesScreen> {
           .read(communitiesRepositoryProvider)
           .list(cursor: cursor);
       if (!mounted) return;
+      _hasLoadedMore = true;
       setState(() {
         _items = [..._items, ...asMapList(page['data'])];
         _nextCursor = page['nextCursor'] as String?;

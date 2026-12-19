@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/api_error.dart';
+import '../../../core/auto_refresh.dart';
 import '../../../core/formatting.dart';
 import '../../../core/theme.dart';
 import '../../../core/ui/profile_banner.dart';
@@ -27,7 +28,8 @@ class UserProfileScreen extends ConsumerStatefulWidget {
   ConsumerState<UserProfileScreen> createState() => _UserProfileScreenState();
 }
 
-class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
+class _UserProfileScreenState extends ConsumerState<UserProfileScreen>
+    with SilentRefreshMixin {
   Map<String, dynamic>? _profile;
   String? _error;
   bool _loading = true;
@@ -39,6 +41,23 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  Future<void> silentRefresh() async {
+    if (_loading) return;
+    try {
+      final p = await ref
+          .read(usersRepositoryProvider)
+          .profile(widget.username);
+      if (!mounted) return;
+      if (!jsonDataEquals(_profile, p) || _error != null) {
+        setState(() {
+          _profile = p;
+          _error = null;
+        });
+      }
+    } catch (_) {}
   }
 
   Future<void> _load() async {

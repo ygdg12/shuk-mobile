@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/auto_refresh.dart';
 import '../../core/formatting.dart';
 import '../../core/push_notifications.dart';
 import '../../core/realtime_client.dart';
@@ -62,7 +63,15 @@ class NotificationsController extends StateNotifier<NotificationsState> {
   }) : super(const NotificationsState()) {
     _events = events.listen(_onLive);
     _unreadSub = unreadCounts?.listen(_onUnreadCount);
-    if (signedIn) unawaited(refresh());
+    _signedIn = signedIn;
+    _poller = SilentPoller(
+      onRefresh: silentRefresh,
+      shouldPoll: () => _signedIn && !state.loading && !state.loadingMore,
+    );
+    if (signedIn) {
+      _poller!.start();
+      unawaited(refresh());
+    }
   }
 
   final NotificationsRepository _repo;
@@ -70,13 +79,73 @@ class NotificationsController extends StateNotifier<NotificationsState> {
   final Future<void> Function()? onClearedAll;
   StreamSubscription<Map<String, dynamic>>? _events;
   StreamSubscription<int>? _unreadSub;
+  SilentPoller? _poller;
   int _generation = 0;
+  bool _signedIn = false;
+  bool _loadedMore = false;
 
-  Future<void> refresh() => _load(reset: true);
+  Future<void> refresh() {
+    _signedIn = true;
+    _loadedMore = false;
+    _poller?.start();
+    return _load(reset: true);
+  }
+
+  Future<void> silentRefresh() async {
+    if (!_signedIn || state.loading || state.loadingMore) return;
+    final generation = _generation;
+    try {
+      final page = await _repo.list();
+      var rows = asMapList(page['data']);
+      if (generation != _generation || !_signedIn) return;
+      final count = await _unreadCount(rows);
+      if (generation != _generation || !_signedIn) return;
+      final loadedUnread = rows.where((r) => r['readAt'] == null).length;
+      if (count > loadedUnread && page['nextCursor'] != null) {
+        try {
+          final unreadPage = await _repo.list(unreadOnly: true);
+          if (generation != _generation || !_signedIn) return;
+          final extraUnread = asMapList(unreadPage['data']);
+          final seenIds = {
+            for (final r in rows)
+              if (r['id'] != null) r['id'],
+          };
+          rows = [
+            ...rows,
+            for (final u in extraUnread)
+              if (u['id'] != null && !seenIds.contains(u['id'])) u,
+          ];
+        } catch (_) {}
+      }
+      final merged = mergeNewestPage(
+        state.items,
+        rows,
+        preserveTail: _loadedMore,
+      );
+      final nextCursor =
+          _loadedMore ? state.nextCursor : page['nextCursor'] as String?;
+      if (jsonDataEquals(state.items, merged) &&
+          state.unreadCount == count &&
+          state.nextCursor == nextCursor &&
+          state.initialized) {
+        return;
+      }
+      state = state.copyWith(
+        items: merged,
+        unreadCount: count,
+        nextCursor: nextCursor,
+        initialized: true,
+        error: null,
+      );
+    } catch (_) {
+      // Silent background sync must never interrupt or show an error banner.
+    }
+  }
 
   Future<void> loadMore() {
     final cursor = state.nextCursor;
     if (cursor == null || state.loadingMore) return Future<void>.value();
+    _loadedMore = true;
     return _load(reset: false, cursor: cursor);
   }
 
@@ -166,6 +235,9 @@ class NotificationsController extends StateNotifier<NotificationsState> {
   }
 
   void reset() {
+    _signedIn = false;
+    _loadedMore = false;
+    _poller?.stop();
     _generation++;
     state = const NotificationsState(initialized: false, loading: false);
     if (onClearedAll != null) {
@@ -175,6 +247,7 @@ class NotificationsController extends StateNotifier<NotificationsState> {
 
   @override
   void dispose() {
+    _poller?.dispose();
     unawaited(_events?.cancel() ?? Future<void>.value());
     unawaited(_unreadSub?.cancel() ?? Future<void>.value());
     super.dispose();

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/auto_refresh.dart';
 import '../../../core/formatting.dart';
 import '../../../core/theme.dart';
 import '../../../core/ui/shuk_back_button.dart';
@@ -24,10 +25,16 @@ class DmScreen extends ConsumerStatefulWidget {
   ConsumerState<DmScreen> createState() => _DmScreenState();
 }
 
-class _DmScreenState extends ConsumerState<DmScreen> {
+class _DmScreenState extends ConsumerState<DmScreen> with SilentRefreshMixin {
   String? _username;
   String? _avatarUrl;
   String? _peerId;
+
+  @override
+  Duration get silentRefreshInterval => const Duration(seconds: 3);
+
+  @override
+  Future<void> silentRefresh() => _resolvePeer();
 
   @override
   void initState() {
@@ -55,10 +62,18 @@ class _DmScreenState extends ConsumerState<DmScreen> {
       );
       if (match.isEmpty) return;
       final peer = asMap(match.first['peer']);
+      final nextPeerId = peer?['id'] as String? ?? _peerId;
+      final nextUsername = peer?['username'] as String? ?? _username;
+      final nextAvatar = peer?['avatarUrl'] as String? ?? _avatarUrl;
+      if (nextPeerId == _peerId &&
+          nextUsername == _username &&
+          nextAvatar == _avatarUrl) {
+        return;
+      }
       setState(() {
-        _peerId = peer?['id'] as String? ?? _peerId;
-        _username = peer?['username'] as String? ?? _username;
-        _avatarUrl = peer?['avatarUrl'] as String? ?? _avatarUrl;
+        _peerId = nextPeerId;
+        _username = nextUsername;
+        _avatarUrl = nextAvatar;
       });
     } catch (_) {
       // The header is decoration; the thread itself loads independently.

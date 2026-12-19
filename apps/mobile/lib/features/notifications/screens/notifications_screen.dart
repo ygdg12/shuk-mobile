@@ -10,6 +10,7 @@ import '../../../core/ui/shuk_skeleton.dart';
 import '../../../core/ui/states.dart';
 import '../../auth/session.dart';
 import '../notification_routes.dart';
+import '../notification_settings.dart';
 import '../notifications_controller.dart';
 
 class NotificationsScreen extends ConsumerWidget {
@@ -18,6 +19,8 @@ class NotificationsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(notificationsProvider);
+    final notificationsEnabled = ref.watch(notificationSettingsProvider);
+    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
         leading: const ShukBackButton(),
@@ -30,7 +33,31 @@ class NotificationsScreen extends ConsumerWidget {
               onPressed: () =>
                   ref.read(notificationsProvider.notifier).markAllRead(),
             ),
-          const SizedBox(width: 4),
+          Tooltip(
+            message: notificationsEnabled
+                ? 'Turn off notifications'
+                : 'Turn on notifications',
+            child: Switch.adaptive(
+              value: notificationsEnabled,
+              activeTrackColor: scheme.primary,
+              onChanged: (enabled) {
+                ref
+                    .read(notificationSettingsProvider.notifier)
+                    .setEnabled(enabled);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      enabled
+                          ? 'Notifications turned on'
+                          : 'Notifications turned off',
+                    ),
+                    duration: const Duration(seconds: 1),
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(width: 6),
         ],
       ),
       body: const NotificationsView(),
@@ -151,6 +178,7 @@ class _NotificationsViewState extends ConsumerState<NotificationsView> {
     final earlier = state.items.where((n) => n['readAt'] != null).toList();
     final allRead =
         state.unreadCount == 0 && unread.isEmpty && state.items.isNotEmpty;
+    final notificationsEnabled = ref.watch(notificationSettingsProvider);
 
     Future<void> open(Map<String, dynamic> notification) async {
       final id = notification['id'] as String?;
@@ -199,6 +227,51 @@ class _NotificationsViewState extends ConsumerState<NotificationsView> {
               total: state.items.length,
             ),
           ),
+          if (!notificationsEnabled)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surface,
+                  borderRadius: ShukRadius.field,
+                  border: Border.all(
+                    color: Theme.of(context).colorScheme.outlineVariant,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.notifications_off_outlined,
+                      size: 18,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Notifications are off. Turn them back on to receive push and live alerts.',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onSurface
+                              .withValues(alpha: 0.78),
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => ref
+                          .read(notificationSettingsProvider.notifier)
+                          .setEnabled(true),
+                      child: const Text('Turn on'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           if (state.unreadCount > 0)
             Align(
               alignment: Alignment.centerRight,

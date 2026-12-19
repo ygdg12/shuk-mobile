@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../core/api_error.dart';
+import '../../core/app_lock.dart';
 import '../../core/formatting.dart';
 import '../../core/media_upload.dart';
 import '../../core/theme.dart';
@@ -167,11 +168,13 @@ class _ChatThreadViewState extends ConsumerState<ChatThreadView>
 
   Future<void> _pickImage(ImageSource source) async {
     try {
-      final picked = await ImagePicker().pickImage(
-        source: source,
-        maxWidth: 2048,
-        imageQuality: 88,
-      );
+      final picked = await ref.read(appLockProvider.notifier).runWithoutRelock(
+            () => ImagePicker().pickImage(
+              source: source,
+              maxWidth: 2048,
+              imageQuality: 88,
+            ),
+          );
       if (picked == null || !mounted) return;
       final bytes = await picked.readAsBytes();
       if (!mounted) return;

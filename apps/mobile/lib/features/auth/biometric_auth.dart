@@ -32,11 +32,14 @@ Future<bool> isBiometricAvailable() async {
 }
 
 /// Prompts the OS biometric dialog. Returns true only on a verified match.
-Future<bool> authenticateBiometric() async {
+Future<bool> authenticateBiometric({
+  String reason = 'Unlock Shuk to sign in securely',
+  bool biometricOnly = true,
+}) async {
   try {
     return await _auth.authenticate(
-      localizedReason: 'Unlock Shuk to sign in securely',
-      biometricOnly: true,
+      localizedReason: reason,
+      biometricOnly: biometricOnly,
     );
   } catch (_) {
     return false;

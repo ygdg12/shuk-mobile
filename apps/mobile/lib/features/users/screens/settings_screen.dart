@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/app_lock.dart';
 import '../../../core/theme.dart';
+import '../../../core/ui/app_lock_screen.dart';
 import '../../../core/ui/shuk_back_button.dart';
 import '../../../core/ui/user_avatar.dart';
 import '../../auth/session.dart';
@@ -58,60 +60,258 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
+  String _lockStatusLabel(AppLockState lock) {
+    if (lock.pinEnabled && lock.biometricsEnabled) return 'PIN & Biometrics';
+    if (lock.pinEnabled) return 'PIN on';
+    if (lock.biometricsEnabled) return 'Biometrics on';
+    return 'Off';
+  }
+
+  Future<void> _togglePin(BuildContext sheetContext, bool enable) async {
+    final controller = ref.read(appLockProvider.notifier);
+    final messenger = ScaffoldMessenger.of(context);
+    if (enable) {
+      final newPin = await showPinEntryModal(
+        sheetContext,
+        title: 'Create 4-digit PIN',
+        subtitle: 'Choose a 4-digit passcode to lock Shuk',
+        confirm: true,
+      );
+      if (newPin == null || !mounted) return;
+      await controller.setPin(newPin);
+      if (!mounted) return;
+      messenger.showSnackBar(
+        const SnackBar(content: Text('PIN lock enabled')),
+      );
+      return;
+    }
+    final verified = await showPinEntryModal(
+      sheetContext,
+      title: 'Disable PIN lock',
+      subtitle: 'Enter your current PIN to turn it off',
+      verifyPin: controller.checkPin,
+    );
+    if (verified == null || !mounted) return;
+    final disabled = await controller.disablePin(currentPin: verified);
+    if (!mounted) return;
+    if (disabled) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('PIN lock turned off')),
+      );
+    }
+  }
+
+  Future<void> _changePin(BuildContext sheetContext) async {
+    final controller = ref.read(appLockProvider.notifier);
+    final messenger = ScaffoldMessenger.of(context);
+    final current = await showPinEntryModal(
+      sheetContext,
+      title: 'Current PIN',
+      subtitle: 'Verify your current PIN before changing it',
+      verifyPin: controller.checkPin,
+    );
+    if (current == null || !sheetContext.mounted || !mounted) return;
+    final updated = await showPinEntryModal(
+      sheetContext,
+      title: 'New 4-digit PIN',
+      subtitle: 'Enter a new 4-digit passcode',
+      confirm: true,
+    );
+    if (updated == null || !mounted) return;
+    await controller.setPin(updated);
+    if (!mounted) return;
+    messenger.showSnackBar(
+      const SnackBar(content: Text('PIN updated')),
+    );
+  }
+
+  Future<void> _toggleBiometrics(bool enable) async {
+    final controller = ref.read(appLockProvider.notifier);
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await controller.toggleBiometrics(enable);
+    if (!mounted) return;
+    if (enable && !ok) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Biometrics unavailable or not enrolled on this device',
+          ),
+        ),
+      );
+      return;
+    }
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          enable ? 'Biometric unlock enabled' : 'Biometric unlock turned off',
+        ),
+      ),
+    );
+  }
+
   void _openPrivacySheet() {
-    final scheme = Theme.of(context).colorScheme;
+    ref.read(appLockProvider.notifier).refreshBiometricAvailability();
     final session = ref.read(sessionProvider);
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: scheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) => Padding(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: ShukColors.inkFaint.withValues(alpha: 0.4),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Consumer(
+        builder: (sheetCtx, sheetRef, _) {
+          final scheme = Theme.of(sheetCtx).colorScheme;
+          final lock = sheetRef.watch(appLockProvider);
+          return Container(
+            decoration: BoxDecoration(
+              color: scheme.surface,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(24),
+              ),
+            ),
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: ShukColors.inkFaint.withValues(alpha: 0.4),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    Text(
+                      'Privacy & Security',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: scheme.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Protect Shuk with an optional PIN and fingerprint/Face ID lock.',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: ShukColors.inkMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(
+                        Icons.shield_outlined,
+                        color: ShukColors.inkMuted,
+                      ),
+                      title: Text(
+                        'Account',
+                        style: TextStyle(color: scheme.onSurface),
+                      ),
+                      subtitle: Text(
+                        session.isRegistered ? 'Signed in' : 'Browsing as guest',
+                        style: TextStyle(color: ShukColors.inkMuted),
+                      ),
+                    ),
+                    Divider(height: 1, color: scheme.outlineVariant),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      secondary: Icon(
+                        Icons.pin_outlined,
+                        color: lock.pinEnabled
+                            ? scheme.primary
+                            : ShukColors.inkMuted,
+                      ),
+                      title: Text(
+                        'Passcode PIN',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: scheme.onSurface,
+                        ),
+                      ),
+                      subtitle: Text(
+                        lock.pinEnabled
+                            ? 'Require 4-digit PIN when opening Shuk'
+                            : 'Lock app with a 4-digit PIN',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: ShukColors.inkMuted,
+                        ),
+                      ),
+                      value: lock.pinEnabled,
+                      activeTrackColor: scheme.primary,
+                      onChanged: (v) => _togglePin(sheetCtx, v),
+                    ),
+                    if (lock.pinEnabled)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(
+                          Icons.password_rounded,
+                          color: ShukColors.inkMuted,
+                        ),
+                        title: Text(
+                          'Change PIN',
+                          style: TextStyle(color: scheme.onSurface),
+                        ),
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: () => _changePin(sheetCtx),
+                      ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      secondary: Icon(
+                        Icons.fingerprint_rounded,
+                        color: lock.biometricsEnabled
+                            ? scheme.primary
+                            : ShukColors.inkMuted,
+                      ),
+                      title: Text(
+                        'Biometric Unlock',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: scheme.onSurface,
+                        ),
+                      ),
+                      subtitle: Text(
+                        lock.biometricAvailable
+                            ? 'Unlock with fingerprint or Face ID'
+                            : 'Requires fingerprint or Face ID enrolled on device',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: ShukColors.inkMuted,
+                        ),
+                      ),
+                      value: lock.biometricsEnabled,
+                      activeTrackColor: scheme.primary,
+                      onChanged: _toggleBiometrics,
+                    ),
+                    if (lock.isEnabled) ...[
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        onPressed: () {
+                          Navigator.of(sheetCtx).pop();
+                          ref.read(appLockProvider.notifier).lockNow();
+                        },
+                        icon: const Icon(Icons.lock_outline_rounded, size: 18),
+                        label: const Text('Lock App Now'),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(44),
+                          shape: const RoundedRectangleBorder(
+                            borderRadius: ShukRadius.field,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
-              const SizedBox(height: 18),
-              Text(
-                'Privacy & Security',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: scheme.onSurface,
-                ),
-              ),
-              const SizedBox(height: 16),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(
-                  Icons.shield_outlined,
-                  color: ShukColors.inkMuted,
-                ),
-                title: Text(
-                  'Account',
-                  style: TextStyle(color: scheme.onSurface),
-                ),
-                subtitle: Text(
-                  session.isRegistered ? 'Signed in' : 'Browsing as guest',
-                  style: TextStyle(color: ShukColors.inkMuted),
-                ),
-              ),
-            ],
-          ),
-        ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -610,6 +810,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Widget build(BuildContext context) {
     final session = ref.watch(sessionProvider);
     final notificationsEnabled = ref.watch(notificationSettingsProvider);
+    final appLock = ref.watch(appLockProvider);
     final themeName = ref.watch(selectedThemeProvider);
     final themeLabel =
         paletteByName(themeName)?.label ?? appPalettes.first.label;
@@ -744,6 +945,49 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     icon: Icons.lock_outline_rounded,
                     title: 'Privacy & Security',
                     onTap: _openPrivacySheet,
+                  ),
+                  Divider(
+                    height: 1,
+                    indent: 56,
+                    color: scheme.outlineVariant,
+                  ),
+                  _SettingsTile(
+                    icon: Icons.fingerprint_rounded,
+                    title: 'PIN & Biometrics',
+                    onTap: _openPrivacySheet,
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: appLock.isEnabled
+                                ? scheme.primary.withValues(alpha: 0.14)
+                                : ShukColors.field,
+                            borderRadius: ShukRadius.pill,
+                          ),
+                          child: Text(
+                            _lockStatusLabel(appLock),
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: appLock.isEnabled
+                                  ? scheme.primary
+                                  : ShukColors.inkMuted,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          size: 18,
+                          color: ShukColors.inkFaint,
+                        ),
+                      ],
+                    ),
                   ),
                   Divider(
                     height: 1,

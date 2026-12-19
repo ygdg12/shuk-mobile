@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/api_error.dart';
+import '../../../core/auto_refresh.dart';
 import '../../../core/formatting.dart';
 import '../../../core/theme.dart';
 import '../../../core/ui/shuk_back_button.dart';
@@ -31,14 +32,42 @@ class PostDetailScreen extends ConsumerStatefulWidget {
   ConsumerState<PostDetailScreen> createState() => _PostDetailScreenState();
 }
 
-class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
+class _PostDetailScreenState extends ConsumerState<PostDetailScreen>
+    with SilentRefreshMixin {
   Map<String, dynamic>? _post;
+  List<Map<String, dynamic>> _rawComments = [];
   List<_CommentNode> _comments = [];
   final _commentCtrl = TextEditingController();
   final _commentFocus = FocusNode();
   bool _loading = true;
   String? _error;
   bool _posting = false;
+  bool _didFocusComments = false;
+
+  @override
+  Future<void> silentRefresh() async {
+    if (_loading || _posting) return;
+    try {
+      final results = await Future.wait([
+        ref.read(postsRepositoryProvider).getPost(widget.postId),
+        ref.read(commentsRepositoryProvider).list(widget.postId),
+      ]);
+      if (!mounted) return;
+      final nextPost = results[0];
+      final nextRawComments = asMapList(results[1]['data']);
+      final postChanged = !jsonDataEquals(_post, nextPost);
+      final commentsChanged = !jsonDataEquals(_rawComments, nextRawComments);
+      if (!postChanged && !commentsChanged && _error == null) return;
+      setState(() {
+        if (postChanged) _post = nextPost;
+        if (commentsChanged) {
+          _rawComments = nextRawComments;
+          _comments = _buildCommentTree(nextRawComments);
+        }
+        _error = null;
+      });
+    } catch (_) {}
+  }
 
   @override
   void dispose() {
@@ -60,12 +89,15 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
         ref.read(commentsRepositoryProvider).list(widget.postId),
       ]);
       if (!mounted) return;
+      final rawComments = asMapList(results[1]['data']);
       setState(() {
         _post = results[0];
-        _comments = _buildCommentTree(asMapList(results[1]['data']));
+        _rawComments = rawComments;
+        _comments = _buildCommentTree(rawComments);
         _error = null;
       });
-      if (widget.focusComments && mounted) {
+      if (widget.focusComments && !_didFocusComments && mounted) {
+        _didFocusComments = true;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
           _commentFocus.requestFocus();

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/api_error.dart';
+import '../../../core/auto_refresh.dart';
 import '../../../core/formatting.dart';
 import '../../../core/realtime_client.dart';
 import '../../../core/theme.dart';
@@ -31,7 +32,8 @@ class InboxScreen extends ConsumerStatefulWidget {
   ConsumerState<InboxScreen> createState() => _InboxScreenState();
 }
 
-class _InboxScreenState extends ConsumerState<InboxScreen> {
+class _InboxScreenState extends ConsumerState<InboxScreen>
+    with SilentRefreshMixin {
   static const _tabs = ['Messages', 'Rooms'];
   static const _tabIcons = [
     Icons.mark_chat_unread_outlined,
@@ -106,6 +108,39 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  @override
+  Future<void> silentRefresh() async {
+    if (_loading) return;
+    try {
+      final repo = ref.read(chatRepositoryProvider);
+      final results = await Future.wait<Object>([
+        repo.listRoomRequests(),
+        repo.listConversations().catchError((_) => <Map<String, dynamic>>[]),
+        repo.listRooms().catchError((_) => <Map<String, dynamic>>[]),
+      ]);
+      if (!mounted) return;
+      final reqMap = asMap(results[0]) ?? const {};
+      final incoming = asMapList(reqMap['incoming']);
+      final outgoing = asMapList(reqMap['outgoing']);
+      final conversations = asMapList(results[1]);
+      final rooms = asMapList(results[2]);
+      if (jsonDataEquals(_incoming, incoming) &&
+          jsonDataEquals(_outgoing, outgoing) &&
+          jsonDataEquals(_conversations, conversations) &&
+          jsonDataEquals(_rooms, rooms) &&
+          _error == null) {
+        return;
+      }
+      setState(() {
+        _incoming = incoming;
+        _outgoing = outgoing;
+        _conversations = conversations;
+        _rooms = rooms;
+        _error = null;
+      });
+    } catch (_) {}
   }
 
   Future<void> _accept(Map<String, dynamic> request) async {

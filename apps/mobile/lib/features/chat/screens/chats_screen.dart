@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/api_error.dart';
+import '../../../core/auto_refresh.dart';
 import '../../../core/formatting.dart';
 import '../../../core/realtime_client.dart';
 import '../../../core/theme.dart';
@@ -26,7 +27,8 @@ class ChatsScreen extends ConsumerStatefulWidget {
   ConsumerState<ChatsScreen> createState() => _ChatsScreenState();
 }
 
-class _ChatsScreenState extends ConsumerState<ChatsScreen> {
+class _ChatsScreenState extends ConsumerState<ChatsScreen>
+    with SilentRefreshMixin {
   static const _tabs = ['Messages', 'Rooms'];
   static const _tabIcons = [
     Icons.chat_bubble_outline_rounded,
@@ -88,6 +90,39 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  @override
+  Future<void> silentRefresh() async {
+    if (_loading) return;
+    try {
+      final repo = ref.read(chatRepositoryProvider);
+      final results = await Future.wait<Object>([
+        repo.listConversations(),
+        repo.listRooms(),
+        repo.listRoomRequests(),
+      ]);
+      if (!mounted) return;
+      final conversations = asMapList(results[0]);
+      final rooms = asMapList(results[1]);
+      final requests = asMap(results[2]) ?? const {};
+      final incoming = asMapList(requests['incoming']);
+      final outgoing = asMapList(requests['outgoing']);
+      if (jsonDataEquals(_conversations, conversations) &&
+          jsonDataEquals(_rooms, rooms) &&
+          jsonDataEquals(_incomingRequests, incoming) &&
+          jsonDataEquals(_outgoingRequests, outgoing) &&
+          _error == null) {
+        return;
+      }
+      setState(() {
+        _conversations = conversations;
+        _rooms = rooms;
+        _incomingRequests = incoming;
+        _outgoingRequests = outgoing;
+        _error = null;
+      });
+    } catch (_) {}
   }
 
   void _onRoomRequest(Map<String, dynamic> event) {

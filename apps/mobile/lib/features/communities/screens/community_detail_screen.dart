@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/api_error.dart';
+import '../../../core/auto_refresh.dart';
 import '../../../core/formatting.dart';
 import '../../../core/theme.dart';
 import '../../../core/ui/shuk_back_button.dart';
@@ -25,7 +26,8 @@ class CommunityDetailScreen extends ConsumerStatefulWidget {
       _CommunityDetailScreenState();
 }
 
-class _CommunityDetailScreenState extends ConsumerState<CommunityDetailScreen> {
+class _CommunityDetailScreenState extends ConsumerState<CommunityDetailScreen>
+    with SilentRefreshMixin {
   Map<String, dynamic>? _community;
   List<Map<String, dynamic>> _posts = [];
   List<Map<String, dynamic>> _rules = [];
@@ -37,6 +39,34 @@ class _CommunityDetailScreenState extends ConsumerState<CommunityDetailScreen> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  Future<void> silentRefresh() async {
+    if (_loading || _joining) return;
+    try {
+      final community = await ref
+          .read(communitiesRepositoryProvider)
+          .getBySlug(widget.slug);
+      final posts = await ref
+          .read(postsRepositoryProvider)
+          .listByCommunity(community['id'] as String);
+      if (!mounted) return;
+      final nextPosts = asMapList(posts['data']);
+      final nextRules = asMapList(community['rules']);
+      if (jsonDataEquals(_community, community) &&
+          jsonDataEquals(_posts, nextPosts) &&
+          jsonDataEquals(_rules, nextRules) &&
+          _error == null) {
+        return;
+      }
+      setState(() {
+        _community = community;
+        _posts = nextPosts;
+        _rules = nextRules;
+        _error = null;
+      });
+    } catch (_) {}
   }
 
   Future<void> _load() async {

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/api_error.dart';
+import '../../../core/auto_refresh.dart';
 import '../../../core/theme.dart';
 import '../../../core/ui/shuk_back_button.dart';
 import '../../../core/ui/states.dart';
@@ -26,10 +27,48 @@ class RoomScreen extends ConsumerStatefulWidget {
   ConsumerState<RoomScreen> createState() => _RoomScreenState();
 }
 
-class _RoomScreenState extends ConsumerState<RoomScreen> {
+class _RoomScreenState extends ConsumerState<RoomScreen>
+    with SilentRefreshMixin {
   Map<String, dynamic>? _room;
   Map<String, String> _names = const {};
   String? _error;
+
+  @override
+  Duration get silentRefreshInterval => const Duration(seconds: 2);
+
+  @override
+  Future<void> silentRefresh() async {
+    try {
+      final repo = ref.read(chatRepositoryProvider);
+      final rooms = await repo.listRooms();
+      if (!mounted) return;
+      final match = rooms.where((r) => r['roomId'] == widget.roomId);
+      if (match.isEmpty) {
+        if (_error == null) {
+          setState(() => _error = 'You are not a member of this room');
+        }
+        return;
+      }
+      final nextRoom = {...?_room, ...match.first};
+      final members = await repo.roomMembers(widget.roomId);
+      if (!mounted) return;
+      final nextNames = {
+        for (final m in members)
+          if (m['username'] != null)
+            m['userId'] as String: m['username'] as String,
+      };
+      if (jsonDataEquals(_room, nextRoom) &&
+          jsonDataEquals(_names, nextNames) &&
+          _error == null) {
+        return;
+      }
+      setState(() {
+        _room = nextRoom;
+        _names = nextNames;
+        _error = null;
+      });
+    } catch (_) {}
+  }
 
   @override
   void initState() {

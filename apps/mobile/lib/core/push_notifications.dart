@@ -67,9 +67,12 @@ class PushNotifications {
 
   bool get isEnabled => _enabled;
 
-  void setEnabled(bool value) {
+  void setEnabled(bool value, {bool isRegistered = false}) {
     _enabled = value;
-    if (!value) unawaited(unregister());
+    if (!value) {
+      unawaited(clearAllLocalNotifications());
+      unawaited(unregister(skipRemoteIfSignedOut: !isRegistered));
+    }
   }
 
   /// Launches when a user opens the app from a terminated state by tapping
@@ -215,7 +218,7 @@ class PushNotifications {
 
     final messaging = FirebaseMessaging.instance;
 
-    if (!_permissionAsked) {
+    if (!_permissionAsked || _token == null) {
       _permissionAsked = true;
       try {
         await messaging.requestPermission(
@@ -485,12 +488,18 @@ final pushNotificationsProvider = Provider<PushNotifications>((ref) {
 
   TokenStore.beforeLogout = () => push.unregister(skipRemoteIfSignedOut: false);
 
-  push.setEnabled(ref.read(notificationSettingsProvider));
+  push.setEnabled(
+    ref.read(notificationSettingsProvider),
+    isRegistered: ref.read(sessionProvider).isRegistered,
+  );
   unawaited(push.ensureLocalInitialized());
   sync();
   ref.listen<SessionState>(sessionProvider, (_, _) => sync());
   ref.listen<bool>(notificationSettingsProvider, (_, enabled) {
-    push.setEnabled(enabled);
+    push.setEnabled(
+      enabled,
+      isRegistered: ref.read(sessionProvider).isRegistered,
+    );
     sync();
   });
   ref.onDispose(() {

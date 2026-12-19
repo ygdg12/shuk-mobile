@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../core/api_error.dart';
+import '../../../core/app_lock.dart';
 import '../../../core/media_upload.dart';
 import '../../../core/theme.dart';
 import '../../../core/ui/shuk_back_button.dart';
@@ -72,10 +73,12 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
   Future<void> _pickImage() async {
     final messenger = ScaffoldMessenger.of(context);
     try {
-      final picked = await ImagePicker().pickImage(
-        source: ImageSource.gallery,
-        imageQuality: 88,
-      );
+      final picked = await ref.read(appLockProvider.notifier).runWithoutRelock(
+            () => ImagePicker().pickImage(
+              source: ImageSource.gallery,
+              imageQuality: 88,
+            ),
+          );
       if (picked == null || !mounted) return;
       final bytes = await picked.readAsBytes();
       if (!mounted) return;
@@ -101,7 +104,9 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
   Future<void> _pickVideo() async {
     final messenger = ScaffoldMessenger.of(context);
     try {
-      final picked = await ImagePicker().pickVideo(source: ImageSource.gallery);
+      final picked = await ref.read(appLockProvider.notifier).runWithoutRelock(
+            () => ImagePicker().pickVideo(source: ImageSource.gallery),
+          );
       if (picked == null || !mounted) return;
       final bytes = await picked.readAsBytes();
       if (!mounted) return;

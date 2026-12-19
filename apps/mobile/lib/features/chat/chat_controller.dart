@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api_error.dart';
+import '../../core/auto_refresh.dart';
 import '../../core/realtime_client.dart';
 import '../../core/token_store.dart';
 import 'chat_repository.dart';
@@ -164,6 +165,10 @@ class ChatController extends StateNotifier<ChatState> {
     required this.realtime,
   }) : super(const ChatState()) {
     _subscribe();
+    _poller = SilentPoller(
+      onRefresh: silentSync,
+      shouldPoll: () => mounted && _loadedOnce && !state.loading && !state.loadingOlder,
+    )..start();
     _load();
   }
 
@@ -176,6 +181,7 @@ class ChatController extends StateNotifier<ChatState> {
   StreamSubscription<Map<String, dynamic>>? _typing;
   StreamSubscription<RealtimeStatus>? _status;
   StreamSubscription<void>? _namespaceConnect;
+  SilentPoller? _poller;
   Timer? _peerTypingTimer;
 
   bool _loadedOnce = false;
@@ -285,26 +291,62 @@ class ChatController extends StateNotifier<ChatState> {
     }
   }
 
+  Future<void> silentSync() async {
+    if (!mounted || !_loadedOnce || state.loading || state.loadingOlder) return;
+    try {
+      final rows = await _fetch();
+      if (!mounted) return;
+      _merge(rows.map(ChatMessage.fromApi).toList());
+    } catch (_) {
+      // Background sync never surfaces transient errors.
+    }
+  }
+
   void _merge(List<ChatMessage> incoming) {
     if (incoming.isEmpty) return;
     final incomingById = {for (final m in incoming) m.id: m};
-    final updated = [
-      for (final existing in state.messages)
-        if (incomingById[existing.id] case final fresh?)
-          existing.copyWith(
-            imageUrl: existing.imageUrl ?? fresh.imageUrl,
-            readAt: existing.readAt ?? fresh.readAt,
-          )
-        else
-          existing,
-    ];
+    var changed = false;
+    final updated = <ChatMessage>[];
+    for (final existing in state.messages) {
+      final fresh = incomingById[existing.id];
+      if (fresh != null) {
+        final nextImage = existing.imageUrl ?? fresh.imageUrl;
+        final nextRead = existing.readAt ?? fresh.readAt;
+        if (nextImage != existing.imageUrl || nextRead != existing.readAt) {
+          changed = true;
+          updated.add(existing.copyWith(imageUrl: nextImage, readAt: nextRead));
+        } else {
+          updated.add(existing);
+        }
+      } else {
+        updated.add(existing);
+      }
+    }
     final known = {for (final m in updated) m.id};
-    final merged = [
-      ...updated,
+    final added = [
       for (final m in incoming)
         if (!known.contains(m.id)) m,
+    ];
+    if (added.isNotEmpty) changed = true;
+    if (!changed) return;
+
+    final merged = [
+      ...updated,
+      ...added,
     ]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
     state = state.copyWith(messages: merged);
+
+    if (added.isNotEmpty) {
+      unawaited(_checkPeerAdded(added));
+    }
+  }
+
+  Future<void> _checkPeerAdded(List<ChatMessage> added) async {
+    final me = await _me;
+    if (!mounted || me == null) return;
+    if (added.any((m) => m.senderId != me)) {
+      await _markRead();
+    }
   }
 
   Future<void> catchUp() => _catchUp();
@@ -482,6 +524,7 @@ class ChatController extends StateNotifier<ChatState> {
 
   @override
   void dispose() {
+    _poller?.dispose();
     _messages?.cancel();
     _reads?.cancel();
     _typing?.cancel();

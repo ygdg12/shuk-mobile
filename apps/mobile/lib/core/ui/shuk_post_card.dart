@@ -36,6 +36,8 @@ class ShukPostCard extends ConsumerStatefulWidget {
 
 class _ShukPostCardState extends ConsumerState<ShukPostCard> {
   bool _voting = false;
+  int? _optimisticVote;
+  int? _optimisticScore;
 
   Future<void> _toggleLike() async {
     final postId = widget.post['id'] as String?;
@@ -49,12 +51,15 @@ class _ShukPostCardState extends ConsumerState<ShukPostCard> {
     }
 
     final previous = asInt(widget.post['myVote']);
+    final previousScore = asInt(widget.post['voteScore']);
     final next = previous == 1 ? 0 : 1;
     final delta = previous == 1 ? -1 : 1 - previous;
     setState(() {
       _voting = true;
+      _optimisticVote = next;
+      _optimisticScore = previousScore + delta;
       widget.post['myVote'] = next;
-      widget.post['voteScore'] = asInt(widget.post['voteScore']) + delta;
+      widget.post['voteScore'] = previousScore + delta;
     });
 
     try {
@@ -63,13 +68,19 @@ class _ShukPostCardState extends ConsumerState<ShukPostCard> {
           .cast(postId: postId, value: 1);
       if (!mounted) return;
       if (result['value'] is int) {
-        setState(() => widget.post['myVote'] = result['value'] as int);
+        final serverVote = result['value'] as int;
+        setState(() {
+          _optimisticVote = serverVote;
+          widget.post['myVote'] = serverVote;
+        });
       }
     } catch (e) {
       if (!mounted) return;
       setState(() {
+        _optimisticVote = null;
+        _optimisticScore = null;
         widget.post['myVote'] = previous;
-        widget.post['voteScore'] = asInt(widget.post['voteScore']) - delta;
+        widget.post['voteScore'] = previousScore;
       });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -77,7 +88,13 @@ class _ShukPostCardState extends ConsumerState<ShukPostCard> {
         ),
       );
     } finally {
-      if (mounted) setState(() => _voting = false);
+      if (mounted) {
+        setState(() {
+          _voting = false;
+          _optimisticVote = null;
+          _optimisticScore = null;
+        });
+      }
     }
   }
 
@@ -94,8 +111,8 @@ class _ShukPostCardState extends ConsumerState<ShukPostCard> {
         post['likeCount'] ??
         post['upvoteCount'] ??
         post['score'];
-    final likes = rawLikes != null ? asInt(rawLikes) : 0;
-    final liked = asInt(post['myVote']) == 1;
+    final likes = _optimisticScore ?? (rawLikes != null ? asInt(rawLikes) : 0);
+    final liked = (_optimisticVote ?? asInt(post['myVote'])) == 1;
     final type = post['type'] as String? ?? 'text';
     final time = relativeTime(post['createdAt'] as String?);
     final author = asMap(post['author']);

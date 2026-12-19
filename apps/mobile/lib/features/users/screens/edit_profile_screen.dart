@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../core/api_error.dart';
+import '../../../core/app_lock.dart';
 import '../../../core/media_upload.dart';
 import '../../../core/theme.dart';
 import '../../../core/ui/shuk_back_button.dart';
@@ -91,12 +92,14 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final XFile? picked;
     try {
-      picked = await ImagePicker().pickImage(
-        source: ImageSource.gallery,
-        maxWidth: 1024,
-        maxHeight: 1024,
-        imageQuality: 85,
-      );
+      picked = await ref.read(appLockProvider.notifier).runWithoutRelock(
+            () => ImagePicker().pickImage(
+              source: ImageSource.gallery,
+              maxWidth: 1024,
+              maxHeight: 1024,
+              imageQuality: 85,
+            ),
+          );
     } catch (e) {
       messenger.showSnackBar(
         const SnackBar(content: Text('Could not open your photo library')),
@@ -121,11 +124,13 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final XFile? picked;
     try {
-      picked = await ImagePicker().pickImage(
-        source: ImageSource.gallery,
-        maxWidth: 1600,
-        imageQuality: 88,
-      );
+      picked = await ref.read(appLockProvider.notifier).runWithoutRelock(
+            () => ImagePicker().pickImage(
+              source: ImageSource.gallery,
+              maxWidth: 1600,
+              imageQuality: 88,
+            ),
+          );
     } catch (e) {
       messenger.showSnackBar(
         const SnackBar(content: Text('Could not open your photo library')),

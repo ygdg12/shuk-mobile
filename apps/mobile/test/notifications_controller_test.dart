@@ -309,5 +309,7 @@ void main() {
     expect(container.read(notificationsProvider).unreadCount, 0);
     expect(find.text('Reviewed and removed.'), findsAtLeastNWidgets(1));
     expect(find.text('Got it'), findsOneWidget);
+
+    container.dispose();
   });
 }

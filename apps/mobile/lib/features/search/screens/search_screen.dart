@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/api_error.dart';
+import '../../../core/auto_refresh.dart';
 import '../../../core/formatting.dart';
 import '../../../core/theme.dart';
 import '../../../core/ui/shuk_back_button.dart';
@@ -18,7 +19,8 @@ class SearchScreen extends ConsumerStatefulWidget {
   ConsumerState<SearchScreen> createState() => _SearchScreenState();
 }
 
-class _SearchScreenState extends ConsumerState<SearchScreen> {
+class _SearchScreenState extends ConsumerState<SearchScreen>
+    with SilentRefreshMixin {
   final _q = TextEditingController();
   Map<String, dynamic>? _results;
   bool _loading = false;
@@ -29,6 +31,29 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   /// Guards against an older, slower response overwriting a newer one when the
   /// user is typing quickly.
   int _requestId = 0;
+
+  @override
+  bool get silentRefreshEnabled =>
+      _hasSearched && _q.text.trim().isNotEmpty && !_loading;
+
+  @override
+  Future<void> silentRefresh() async {
+    final query = _q.text.trim();
+    if (query.isEmpty || !_hasSearched || _loading) return;
+    final requestId = _requestId;
+    try {
+      final res = await ref.read(searchRepositoryProvider).search(query);
+      if (!mounted || requestId != _requestId || query != _q.text.trim()) {
+        return;
+      }
+      if (!jsonDataEquals(_results, res) || _error != null) {
+        setState(() {
+          _results = res;
+          _error = null;
+        });
+      }
+    } catch (_) {}
+  }
 
   @override
   void dispose() {

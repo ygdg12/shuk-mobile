@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/api_error.dart';
+import '../../../core/auto_refresh.dart';
 import '../../../core/formatting.dart';
 import '../../../core/theme.dart';
 import '../../../core/ui/shuk_carousel.dart';
@@ -26,7 +27,8 @@ class HomeScreen extends ConsumerStatefulWidget {
   ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends ConsumerState<HomeScreen> {
+class _HomeScreenState extends ConsumerState<HomeScreen>
+    with SilentRefreshMixin {
   static const _kinds = {
     'home': 'For You',
     'popular': 'Trending',
@@ -40,12 +42,45 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   String? _error;
   bool _loading = true;
   bool _loadingMore = false;
+  bool _hasLoadedMore = false;
+  int _adsTick = 0;
 
   @override
   void initState() {
     super.initState();
     _load();
     _loadAds();
+  }
+
+  @override
+  Future<void> silentRefresh() async {
+    if (_loading || _loadingMore) return;
+    final kind = _kind;
+    try {
+      final page = await ref.read(feedRepositoryProvider).fetch(kind: kind);
+      if (!mounted || kind != _kind) return;
+      final fresh = asMapList(page['data']);
+      final merged = mergeNewestPage(
+        _posts,
+        fresh,
+        preserveTail: _hasLoadedMore,
+      );
+      final nextCursor =
+          _hasLoadedMore ? _nextCursor : page['nextCursor'] as String?;
+      if (!jsonDataEquals(_posts, merged) ||
+          _nextCursor != nextCursor ||
+          _error != null) {
+        setState(() {
+          _posts = merged;
+          _nextCursor = nextCursor;
+          _error = null;
+        });
+      }
+    } catch (_) {}
+    _adsTick = (_adsTick + 1) % 15;
+    if (_adsTick == 0) {
+      await _loadAds();
+    }
   }
 
   Future<void> _loadAds() async {
@@ -60,6 +95,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   Future<void> _load() async {
+    _hasLoadedMore = false;
     setState(() {
       _loading = true;
       _error = null;
@@ -90,6 +126,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           .read(feedRepositoryProvider)
           .fetch(kind: _kind, cursor: cursor);
       if (!mounted) return;
+      _hasLoadedMore = true;
       setState(() {
         _posts = [..._posts, ...asMapList(page['data'])];
         _nextCursor = page['nextCursor'] as String?;

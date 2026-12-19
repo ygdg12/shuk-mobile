@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/auto_refresh.dart';
 import '../../../core/theme.dart';
 import '../../../core/ui/user_avatar.dart';
 import '../../auth/session.dart';
@@ -15,14 +16,34 @@ class ProfileScreen extends ConsumerStatefulWidget {
   ConsumerState<ProfileScreen> createState() => _ProfileScreenState();
 }
 
-class _ProfileScreenState extends ConsumerState<ProfileScreen> {
+class _ProfileScreenState extends ConsumerState<ProfileScreen>
+    with SilentRefreshMixin {
   Map<String, dynamic>? _profile;
   int _tabIndex = 0;
+
+  @override
+  bool get silentRefreshEnabled => ref.read(sessionProvider).isRegistered;
 
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  Future<void> silentRefresh() async {
+    if (!ref.read(sessionProvider).isRegistered) return;
+    try {
+      final p = await ref.read(usersRepositoryProvider).me();
+      if (!mounted) return;
+      final avatar = p['avatarUrl'] as String?;
+      if (avatar != ref.read(sessionProvider).avatarUrl) {
+        ref.read(sessionProvider.notifier).setAvatarUrl(avatar);
+      }
+      if (!jsonDataEquals(_profile, p)) {
+        setState(() => _profile = p);
+      }
+    } catch (_) {}
   }
 
   Future<void> _load() async {
